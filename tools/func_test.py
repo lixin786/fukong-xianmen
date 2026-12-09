@@ -154,10 +154,10 @@ with sync_playwright() as p:
     st = G("(()=>{const S=window.__game.S;return {b:S.buildings.length,d:S.disciples.length,lvl:S.level,day:S.day,stone:Math.round(S.res.stone)}})()")
     ok('v1_migration_lossless', st['b'] == len(v1['buildings']) and st['d'] == len(v1['disciples']) and st['lvl'] == v1['level'] and st['day'] == v1['day'], f"{st} vs b={len(v1['buildings'])} d={len(v1['disciples'])} lvl={v1['level']} day={v1['day']}")
     title = G("document.getElementById('modal').style.display==='flex'?document.querySelector('#mbox h2').textContent:''")
-    ok('whats_new_for_existing_player', '6.4' in title, title)
+    ok('whats_new_for_existing_player', '6.5' in title, title)
     G("window.__game.back()")
     sv = json.loads(G("localStorage.getItem('xianxia-floating-sect-v1')"))
-    ok('resaved_as_v3', sv.get('v') == 3 and G("!!localStorage.getItem('xianxia-floating-sect-v1.bak1')"), f"v={sv.get('v')}")
+    ok('resaved_as_v4', sv.get('v') == 4 and G("!!localStorage.getItem('xianxia-floating-sect-v1.bak1')"), f"v={sv.get('v')}")
     # 9 导入旧版原始 JSON
     G("document.getElementById('bMenu').click()"); G("document.getElementById('bIO').click()"); pg.wait_for_timeout(300)
     r = G(f"(()=>{{const r=window.__saveIO.parseImport({json.dumps(V1)});return r.err||('ok:'+r.d.buildings.length)}})()")

@@ -4,8 +4,8 @@ var THREE=window.THREE;
 var T=2, SAVE_KEY='xianxia-floating-sect-v1';
 /* —— v6.3：宿主环境 / 版本 / 触感 —— */
 var HOST=window.AndroidHost||null;
-var APP_VER=(function(){try{return (HOST&&HOST.version&&HOST.version())||window.__APP_VER||'6.4.0'}catch(e){return '6.4.0'}})();
-var SAVE_VER=3,WH=window.__WH=window.__WH||{},BAK_KEY=SAVE_KEY+'.bak1',BAK2_KEY=SAVE_KEY+'.bak2';
+var APP_VER=(function(){try{return (HOST&&HOST.version&&HOST.version())||window.__APP_VER||'6.5.0'}catch(e){return '6.5.0'}})();
+var SAVE_VER=4,WH=window.__WH=window.__WH||{},BAK_KEY=SAVE_KEY+'.bak1',BAK2_KEY=SAVE_KEY+'.bak2';
 var COARSE=(function(){try{return window.matchMedia('(pointer:coarse)').matches}catch(e){return false}})()||!!HOST;
 var VIB=(function(){try{return localStorage.getItem('xianxia-vib')!=='0'}catch(e){return true}})();
 function hap(ms){if(!VIB)return;try{if(HOST&&HOST.vibrate)HOST.vibrate(ms|0);else if(navigator.vibrate)navigator.vibrate(ms|0)}catch(e){}}
@@ -1105,6 +1105,7 @@ function toast(msg,opt){try{XF.onToast(msg)}catch(e){}opt=opt||{};if(undoOffer&&
 function tDur(it){return it.dur||(it.action?4200:Math.min(4200,1700+it.msg.length*45))}
 function toastPos(){var el=document.getElementById('toast');if(!el)return;var H=window.innerHeight,top=H;
   /* v6.4：大地图抽屉打开时提示改到顶部信息条下方 */
+  var ao=document.getElementById('aiov');if(ao&&ao.classList.contains('open')){var ar=ao.getBoundingClientRect();el.style.bottom='auto';el.style.top=(Math.max(ar.top,0)+58)+'px';return}
   var ws=document.getElementById('wsheet');if(ws&&ws.classList.contains('open')&&document.body.classList.contains('world')&&!document.body.classList.contains('land')){var wt=document.getElementById('wtop');el.style.bottom='auto';el.style.top=((wt?wt.getBoundingClientRect().bottom:60)+8)+'px';return}
   el.style.top='auto';
   ['bar','islands','info','pbar','dfBar','side','whud','wsheet'].forEach(function(id){var e=document.getElementById(id);if(!e)return;var cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.height<4||r.top<H*0.35)return;top=Math.min(top,r.top)});
@@ -1391,6 +1392,8 @@ function migrateSave(d){if(!d||typeof d!=='object')return null;var v=d.v|0;if(v<
   if(!Array.isArray(d.buildings)||!d.res||typeof d.res!=='object')return null;
   if(v===1){d.v=2;d.migratedFrom=1}
   if(d.v===2){d.v=3;if(!d.migratedFrom)d.migratedFrom=2}
+  /* v6.5：v4 在世界数据里新增 ai（天道性格、推演记录、NPC 记忆、史官卷），缺失时由世界模块补齐；宗门数据不变 */
+  if(d.v===3){d.v=4;if(!d.migratedFrom)d.migratedFrom=3}
   if(d.world!=null&&(typeof d.world!=='object'||Array.isArray(d.world)))d.world=null;
   if(!Array.isArray(d.disciples))d.disciples=[];if(!Array.isArray(d.owned))d.owned=[true,false,false,false,false];
   return d}
@@ -1591,7 +1594,7 @@ canvas.addEventListener('pointerup',ptrEnd);canvas.addEventListener('pointercanc
 canvas.addEventListener('pointerleave',function(e){if(e.pointerType==='mouse'&&!ptrs.size)hoverTile=null});
 canvas.addEventListener('wheel',function(e){e.preventDefault();distGoal=(distGoal||cam.dist)*Math.pow(1.0015,e.deltaY);camGoal=null;camVel.x=camVel.z=0},{passive:false});
 var keys={};
-window.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
+window.addEventListener('keydown',function(e){var tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||(e.target&&e.target.isContentEditable))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
   if(e.key.toLowerCase()==='r'&&tool&&tool.type==='build'){rotBuild();return}keys[e.key.toLowerCase()]=true;var vm={1:'god',2:'free',3:'orbit',4:'follow'}[e.key];if(vm)setView(vm);if(e.key==='Escape'){if($('modal').style.display==='flex')closeModal();else if(tool||selId!==null){setTool(null);select(null)}else exitFocus()}});
 window.addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false});
 function keyPan(dt){
@@ -1749,7 +1752,7 @@ function selectD(d,refresh){
   if(!refresh||!$('dbody')){
     box.innerHTML='<h3>🧑 '+d.name+' <span id="drealm" style="font-size:12px;color:#cfd6e4"></span></h3><div id="dbody"></div><div class="row" id="drow"></div>';
     var row=$('drow'),f=document.createElement('button');f.className='btn primary';f.textContent='🎥 镜头跟随';
-    f.onclick=function(){followDisciple(d)};row.appendChild(f);SC.dButtons(d,row);
+    f.onclick=function(){followDisciple(d)};row.appendChild(f);SC.dButtons(d,row);if(WH.dButtons){try{WH.dButtons(d,row)}catch(ew){}}
     var cl=document.createElement('button');cl.className='btn';cl.textContent='关闭';cl.onclick=function(){selectD(null)};row.appendChild(cl)}
   $('dbody').innerHTML=dbodyHTML(d);$('drealm').textContent=stageText(d);
   box.style.display='block'}
@@ -2887,6 +2890,7 @@ function isOpen(id){var e=$(id);return !!e&&getComputedStyle(e).display!=='none'
 /* 返回键分层：弹窗 → 菜单 → 建筑/弟子面板 → 放置预览 → 建造/拆除模式 → 守山 → 追随/环绕/自由视角。返回 false 表示没有可关的东西，由外壳弹退出确认 */
 function back(){
   if($('modal').style.display==='flex'){closeModal();return true}
+  if(window.__AIUI&&window.__AIUI.back())return true;
   if($('side').classList.contains('open')){$('side').classList.remove('open');return true}
   if(WH.back&&WH.back())return true;
   if(drag&&drag.mv){drag=null;hoverTile=null;toast('已取消搬迁');return true}
@@ -2899,18 +2903,20 @@ function back(){
   return false}
 var ONB_KEY='xianxia-onboard-v63';
 function onboard(){
-  var L=[['👆','单指拖动','平移视野；松手有惯性'],['🤏','双指捏合','缩放；双指扭转可旋转镜头'],['🏗️','建造','底部选建筑 → 点空地预览 → 点「✔ 放置」'],['✋','长按建筑','约半秒后震动，即可拖动搬迁'],['🔄','双击空地','进入环绕视角；双击天空回到上帝视角'],['↩️','撤销 / 返回','操作后提示条上可「撤销」；系统返回键先关闭面板'],['📜','宗门指引','左上角指引卡一步步告诉你下一步做什么'],['🗺️','云海九州','点右侧「九州」或双指拉到最远，进入大地图：派弟子跑商、历练，与各方势力往来'],['❗','天道事件','世界会降下劫难与机缘，选项不同后果不同；善恶皆记入业力']];
+  var L=[['👆','单指拖动','平移视野；松手有惯性'],['🤏','双指捏合','缩放；双指扭转可旋转镜头'],['🏗️','建造','底部选建筑 → 点空地预览 → 点「✔ 放置」'],['✋','长按建筑','约半秒后震动，即可拖动搬迁'],['🔄','双击空地','进入环绕视角；双击天空回到上帝视角'],['↩️','撤销 / 返回','操作后提示条上可「撤销」；系统返回键先关闭面板'],['📜','宗门指引','左上角指引卡一步步告诉你下一步做什么'],['🗺️','云海九州','点右侧「九州」或双指拉到最远，进入大地图：派弟子跑商、历练，与各方势力往来'],['❗','天道事件','世界会降下劫难与机缘，选项不同后果不同；善恶皆记入业力'],['🤖','云端天道（可选）','菜单 →「AI 天道设置」填入你自己的模型 API，天道推演、NPC 对话、史官即由大模型执掌；不填也能玩']];
   var h='<div class="onb">'+L.map(function(r){return '<div class="onbr"><span class="oi">'+r[0]+'</span><div><b>'+r[1]+'</b><br><span>'+r[2]+'</span></div></div>'}).join('')+'</div><p style="opacity:.7;font-size:12px;margin-top:8px">进度每 10 秒自动保存在本机。完整说明见「菜单 → 帮助」。</p>';
   modal('🏯 欢迎来到浮空仙门',h,[{label:'开始修行',primary:true,fn:function(){}}],true);
   try{localStorage.setItem(ONB_KEY,'1');localStorage.setItem('xianxia-seen-v24','1')}catch(e){}}
 function whatsNew(){
-  var h='<p><b>🗺️ 云海九州 · 大世界（第一期）</b></p><p>• 宗门之上新增九州大地图：点右侧「九州」或双指拉到最远进入，点自己的宗门返回。</p><p>• 八方势力各自运转：正道、魔门、妖族、王朝、商会、散修会扩张、交战、结盟、衰落；可赠礼、结盟、宣战、停战、朝贡、交换质子、邀约大比。</p><p>• 派弟子出门：跑商赚差价、历练、探秘境、驻守灵脉、出使；弟子在地图上真实行走，途中会有遭遇。</p><p>• 坊市按供需定价，战乱与天灾会让物价波动；定期拍卖会、高风险黑市、长期契约。</p><p>• 天道事件：顺风降劫、逆风降缘，事件有选项与因果链；善恶记入业力。《九州编年史》记录天下大事。</p><p style="opacity:.75;font-size:12px">旧存档已自动升级，原有宗门进度不变。</p>';
-  modal('✨ 已更新到 v'+APP_VER,h,[{label:'知道了',primary:true,fn:function(){}}],true)}
+  var h='<p><b>🤖 云端天道 · 第二期</b></p><p>• 菜单 →「🤖 AI 天道设置」：填入你自己的大模型 API（DeepSeek、通义千问、Kimi、智谱 GLM、硅基流动或任何 OpenAI 兼容服务），点「测试连接」即可启用。Key 只存在本机，不进存档。</p><p>• 天道推演：每隔若干天把九州大势交给模型推演，降下大事与天机谶语；可选「太上无情 / 劫数天道 / 慈悲天道」三种性格。</p><p>• NPC 对话：与各派掌门、传功长老、行商、本宗弟子当面交谈；他们记得你，谈判、劝降、收徒、讨价还价都能谈出结果（每日有上限，话术刷不了数值）。</p><p>• 史官：把《九州编年史》撰成篇章，随时翻阅。</p><p>• 不填 API、断网或模型出错时，自动退回离线规则版，游戏照常运行。</p><p style="opacity:.75;font-size:12px">旧存档已自动升级到 v4，宗门与九州进度不变。</p>';
+  modal('✨ 已更新到 v'+APP_VER,h,[{label:'去设置 AI',fn:function(){setTimeout(function(){try{window.__AIUI.openSettings()}catch(e){}},30)}},{label:'知道了',primary:true,fn:function(){}}],true)}
 /* —— 存档导出 / 导入 —— */
 var EXP_PREFIX='FKXM1:';
 function b64enc(str){return btoa(unescape(encodeURIComponent(str)))}
 function b64dec(str){return decodeURIComponent(escape(atob(str)))}
-function exportCode(){save(true);var o={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('xianxia-')===0&&k.indexOf('.bak')<0&&k.indexOf('.broken')<0)o[k]=localStorage.getItem(k)}}catch(e){}
+function exportCode(){save(true);var o={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('xianxia-')===0&&k.indexOf('.bak')<0&&k.indexOf('.broken')<0&&!/key|fkai/i.test(k))o[k]=localStorage.getItem(k)}}catch(e){}
+  /* v6.5：API Key 不进导出码（Key 本就不存在 xianxia-* 键里，这里再按原文擦一遍） */
+  try{if(window.__AI&&window.__AI.scrub)o=window.__AI.scrub(o)}catch(e){}
   return EXP_PREFIX+b64enc(JSON.stringify({fmt:1,app:APP_VER,at:Date.now(),keys:o}))}
 function parseImport(txt){txt=(txt||'').trim();if(!txt)return {err:'内容为空'};
   var pack=null;

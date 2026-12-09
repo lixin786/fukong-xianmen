@@ -44,7 +44,10 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
+
+import org.json.JSONObject;
 
 /**
  * 浮空仙门 v6.3 外壳：单 WebView，资源经 https://appassets.androidplatform.net/assets/ 从 APK 内读取（不开放 file:// 访问）。
@@ -52,6 +55,8 @@ import java.util.Map;
  * - 渲染进程被系统回收/崩溃时重建 WebView 并重新加载，不闪退。
  * - 沉浸式全屏（WindowInsetsController / 旧版 systemUiVisibility），刘海安全区通过 CSS 变量传给页面。
  * - JS 桥 AndroidHost：振动、启动完成、版本号、复制、分享、旧版存档迁移。
+ * - v6.5：云端天道 / NPC 对话的原生 HTTP 通道（绕开 WebView 跨域限制）与 API Key 保险箱（Android Keystore 加密）。
+ * - v6.5：软键盘高度通过 CSS 变量 --kb 传给页面，对话输入框不被遮挡。
  */
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
@@ -68,6 +73,9 @@ public class MainActivity extends Activity {
     private int[] safe = new int[4]; // top right bottom left, css px
     private String legacy = null;     // 旧版 file:// 存档（JSON），只在首次启动读取一次
     private boolean backBusy = false;
+    private final AiHttp http = new AiHttp();
+    private KeyVault vault;
+    private int kbPx = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,7 +95,9 @@ public class MainActivity extends Activity {
         splash = buildSplash();
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        vault = new KeyVault(this);
         root.setOnApplyWindowInsetsListener((v, insets) -> { readInsets(insets); return insets; });
+        root.getViewTreeObserver().addOnGlobalLayoutListener(this::checkKeyboardLegacy);
         immersive();
         if (Build.VERSION.SDK_INT >= 33) Api33.registerBack(this);
 
@@ -291,6 +301,37 @@ public class MainActivity extends Activity {
             return s;
         }
         @JavascriptInterface public void exitApp() { ui.post(MainActivity.this::finish); }
+
+        /* ---------- v6.5 云端 AI ---------- */
+        /** 异步 POST；完成后回调 window.__aiNative(id, status, body, err)。headers 里的 {{KEY}} 由原生层替换为已保存的 Key。 */
+        @JavascriptInterface public void httpPost(int id, String url, String headersJson, String body, int timeoutMs) {
+            Map<String, String> h = new HashMap<>();
+            boolean needKey = false;
+            try {
+                JSONObject o = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
+                Iterator<String> it = o.keys();
+                while (it.hasNext()) { String k = it.next(); String v = o.optString(k, ""); if (v.contains("{{KEY}}")) needKey = true; h.put(k, v); }
+            } catch (Exception e) { deliver(id, -1, "", "请求头格式错误"); return; }
+            if (needKey) {
+                String key = vault.get();
+                if (key == null) { deliver(id, -5, "", "未设置 API Key"); return; }
+                String bound = vault.host(), host = AiHttp.hostOf(url);
+                if (!bound.isEmpty() && !bound.equals(host)) { deliver(id, -6, "", "API Key 绑定的是 " + bound + "，与当前地址 " + host + " 不一致，请在 AI 设置里重新保存"); return; }
+                for (Map.Entry<String, String> e : h.entrySet()) e.setValue(e.getValue().replace("{{KEY}}", key));
+            }
+            http.post(id, url, h, body, timeoutMs, MainActivity.this::deliver);
+        }
+        @JavascriptInterface public void httpCancel(int id) { http.cancel(id); }
+        @JavascriptInterface public String keySet(String key, String baseUrl) { return vault.set(key, AiHttp.hostOf(baseUrl)); }
+        @JavascriptInterface public void keyBind(String baseUrl) { vault.bindHost(AiHttp.hostOf(baseUrl)); }
+        @JavascriptInterface public String keyInfo() { return vault.info(); }
+        @JavascriptInterface public void keyClear() { vault.clear(); }
+        @JavascriptInterface public String urlCheck(String u) { String r = AiHttp.checkUrl(u); return r == null ? "" : r; }
+    }
+
+    void deliver(int id, int status, String body, String err) {
+        final String js = "window.__aiNative&&window.__aiNative(" + id + "," + status + "," + AiHttp.jsQuote(body) + "," + AiHttp.jsQuote(err) + ")";
+        ui.post(() -> { if (web != null) web.evaluateJavascript(js, null); });
     }
 
     // ---------------- 返回键 ----------------
@@ -348,6 +389,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);
+        http.shutdown();
         if (web != null) { root.removeView(web); web.destroy(); web = null; }
         super.onDestroy();
     }
@@ -388,6 +430,24 @@ public class MainActivity extends Activity {
         }
         safe = new int[]{Math.round(t / d), Math.round(r / d), Math.round(b / d), Math.round(l / d)};
         pushInsets();
+        if (Build.VERSION.SDK_INT >= 30) pushKeyboard(in.getInsets(WindowInsets.Type.ime()).bottom);
+    }
+
+    /** Android 10 及以下：全屏模式下 adjustResize 不生效，用可见区域推算软键盘高度 */
+    private void checkKeyboardLegacy() {
+        if (Build.VERSION.SDK_INT >= 30 || root == null) return;
+        android.graphics.Rect r = new android.graphics.Rect();
+        root.getWindowVisibleDisplayFrame(r);
+        int h = root.getRootView().getHeight();
+        int kb = h - r.bottom;
+        pushKeyboard(kb > h * 0.15 ? kb : 0);
+    }
+
+    private void pushKeyboard(int px) {
+        if (px == kbPx || web == null) return;
+        kbPx = px;
+        int css = Math.round(px / getResources().getDisplayMetrics().density);
+        web.evaluateJavascript("(function(){document.documentElement.style.setProperty('--kbn','" + css + "px');window.__kbNative=" + css + ";window.dispatchEvent(new Event('kbchange'))})()", null);
     }
 
     private void pushInsets() {

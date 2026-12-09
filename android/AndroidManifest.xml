@@ -3,6 +3,8 @@
     package="com.fukong.xianmen">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- v6.5：云端天道 / NPC 对话（仅在玩家于 AI 设置里填写并启用自己的模型 API 后才联网） -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:glEsVersion="0x00030000" android:required="false" />
 
     <application
@@ -13,7 +15,7 @@
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:enableOnBackInvokedCallback="true"
-        android:usesCleartextTraffic="false">
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

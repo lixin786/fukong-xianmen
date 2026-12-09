@@ -9,15 +9,15 @@ JAVA_HOME=${JAVA_HOME:-/tmp/sdk/jdk}
 export PATH="$JAVA_HOME/bin:$PATH"
 BT=$SDK/build-tools/35.0.0
 JAR=$SDK/platforms/android-35/android.jar
-VCODE=${VCODE:-9}
-VNAME=${VNAME:-6.4.0}
+VCODE=${VCODE:-10}
+VNAME=${VNAME:-6.5.0}
 OUT=${1:-build/fukong-xianmen-v$VNAME.apk}
 B=build/tmp
 rm -rf "$B" && mkdir -p "$B/res" "$B/gen" "$B/classes" "$B/dex" "$B/assets"
 
 # 1. 资源（web/ → assets/）
 cp -r web/index.html web/legacy.html web/css web/js web/tex web/glb "$B/assets/"
-sed -i "s/window.__APP_VER||'6.4.0'/window.__APP_VER||'$VNAME'/" "$B/assets/js/game.js"
+sed -i "s/window.__APP_VER||'6.5.0'/window.__APP_VER||'$VNAME'/" "$B/assets/js/game.js"
 
 # 2. Android 资源编译与链接
 "$BT/aapt2" compile --dir android/res -o "$B/res/res.zip"

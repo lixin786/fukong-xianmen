@@ -56,11 +56,15 @@ X.GOODS=GOODS;X.GK=GK;X.SITE=SITE;X.REG=REG;X.FAC=FAC;X.CAMP=CAMP;X.TRAIT=TRAIT;
 /* ================= 世界状态 ================= */
 var W=null;X.W=function(){return W};
 function eqStock(r,g){var R=REG[r];return 100*(R.prod.indexOf(g)>=0?1.9:1)*(R.dem.indexOf(g)>=0?0.5:1)}
+function newAI(d0){return {persona:'wuqing',td:{last:Math.floor(d0),n:0,fail:0},reports:[],npc:{},annals:[],sg:{last:Math.floor(d0),n:0,ci:0}}}
+X.newAI=newAI;
 function newWorld(){
   var s=S(),d0=(s.day||1)+(s.t||0);
   var w={v:1,d:d0,acc:0,tickN:0,regions:[],fac:[],wars:[],treaties:[],contracts:[],missions:[],evq:[],chain:[],karma:0,tension:0,
     nextEv:d0+2.5,lastDay:Math.floor(d0),auc:{next:Math.floor(d0)+6,cur:null},chron:[],alog:[],inv:{},stats:{trades:0,profit:0,events:0,auctions:0,missions:0},
-    buffs:{cult:0,def:0,tmp:[]},nid:1,offers:[],fortune:0,lastStone:s.res.stone,provider:'rules'};
+    buffs:{cult:0,def:0,tmp:[]},nid:1,offers:[],fortune:0,lastStone:s.res.stone,provider:'llm',
+    /* v6.5 第二期：天道性格、云端推演记录、NPC 记忆与印象、史官卷（API Key 绝不进存档） */
+    ai:newAI(d0)};
   GK.forEach(function(g){if(!GOODS[g].res)w.inv[g]=0});
   REG.forEach(function(R){var o=R.home?'P':-1;FAC.forEach(function(f){if(f.home===R.id)o=f.id});
     var st={},sh={};GK.forEach(function(g){st[g]=Math.round(eqStock(R.id,g)*(0.85+rnd()*0.3));sh[g]=1});
@@ -78,6 +82,12 @@ function sanitize(w){
   w.fac.forEach(function(f,i){if(!f.rel)f.rel=n.fac[i].rel;if(f.rel.P==null)f.rel.P=0;if(!(f.pow>=0))f.pow=FAC[i].pow;if(!(f.wealth>=0))f.wealth=FAC[i].wealth});
   if(!w.buffs||typeof w.buffs!=='object')w.buffs=n.buffs;if(!Array.isArray(w.buffs.tmp))w.buffs.tmp=[];
   if(!w.inv||typeof w.inv!=='object')w.inv=n.inv;if(!w.auc)w.auc=n.auc;if(!w.stats)w.stats=n.stats;
+  w.provider='llm';/* llm 不可用时 provider() 自动退回离线规则天道 */
+  var a=w.ai;if(!a||typeof a!=='object'||Array.isArray(a))a=w.ai=n.ai;
+  if(['wuqing','jieshu','cibei'].indexOf(a.persona)<0)a.persona='wuqing';
+  if(!a.td||typeof a.td!=='object')a.td=n.ai.td;if(!a.sg||typeof a.sg!=='object')a.sg=n.ai.sg;
+  ['reports','annals'].forEach(function(k){if(!Array.isArray(a[k]))a[k]=[]});if(!a.npc||typeof a.npc!=='object'||Array.isArray(a.npc))a.npc={};
+  a.reports=a.reports.slice(-12);a.annals=a.annals.slice(-24);
   return w}
 X.newWorld=newWorld;X.sanitize=sanitize;
 
@@ -191,7 +201,7 @@ function summary(){
   return {schema:'fukong.world.summary/1',day:day(),
     player:{name:'浮空仙门',region:4,level:S().level,rep:Math.round(S().rep),power:playerPower(),karma:Math.round(W.karma),
       res:{stone:Math.round(S().res.stone),herb:Math.round(S().res.herb),pill:Math.round(S().res.pill)},disciples:S().disciples.length,away:S().disciples.filter(function(d){return d.away}).length},
-    tiandao:{tension:Math.round(W.tension),fortune:+W.fortune.toFixed(2)},
+    tiandao:{tension:Math.round(W.tension),fortune:+W.fortune.toFixed(2),persona:W.ai?W.ai.persona:'wuqing'},
     factions:W.fac.map(function(f,i){var F=FAC[i];return {id:i,name:F.name,camp:CAMP[F.camp],leader:F.title+F.leader,trait:TRAIT[F.trait].n,goal:F.goal,power:Math.round(f.pow),wealth:Math.round(f.wealth),
       regions:regionsOf(i).map(function(r){return r.id}),relToPlayer:f.rel.P,wars:W.wars.filter(function(w){return w.a===i||w.b===i}).map(function(w){return w.a===i?w.b:w.a})}}),
     regions:W.regions.map(function(r,i){return {id:i,name:REG[i].name,owner:r.own,prosperity:Math.round(r.pros),atWar:!!r.war,disaster:r.dis||null,sites:REG[i].sites}}),
@@ -268,12 +278,13 @@ function worldTick(){W.tickN++;
     if(R.own!=='P'&&R.own!==-1&&!treaty('ally','P',R.own)&&rnd()<0.1)setRel(R.own,'P',rel(R.own,'P')-1)}}});
 }
 function dailyStep(){
-  applyDecision(provider().decide(summary()),W.provider==='llm'?'llm':'rules');
+  /* 每日势力动向始终由规则引擎给出；云端天道按玩家设置的间隔异步推演，结果经 act() 白名单校验后落地（见 ai.js） */
+  applyDecision(provider().decide(summary()),'rules');
   // 天道运势：宗门实力在九州中的位次 + 灵石增势
   var pp=playerPower(),rank=W.fac.filter(function(f){return f.alive&&f.pow>pp}).length,s=S();
   var trend=clamp((s.res.stone-W.lastStone)/Math.max(200,W.lastStone),-1,1);W.lastStone=s.res.stone;
   W.fortune=clamp(0.6*(1-rank/7)+0.4*(trend*0.5+0.5)-(W.wars.some(function(w){return w.a==='P'||w.b==='P'})?0.25:0),0,1);
-  W.tension=clamp(W.tension+4+W.fortune*4,0,100);
+  W.tension=clamp(W.tension+(4+W.fortune*4)*(W.ai&&W.ai.persona==='jieshu'?1.4:1),0,100);
   if(W.auc&&!W.auc.cur&&day()>=W.auc.next){X.auctionOpen&&X.auctionOpen()}
   else if(W.auc&&day()===W.auc.next-1&&X.toast)X.toast('🔨 明日徐州万宝楼开拍，可在「坊市」查看');
   // 战争中的敌对势力袭扰玩家
@@ -432,13 +443,16 @@ function resolveEvent(uid,ci){var i=-1;W.evq.forEach(function(e,k){if(e.uid===ui
   if(!EVENTS[ev.id].sys||ev.k!=='lu')chron('【'+kn+'】'+ev.t.replace(/^\S+\s/,'')+'：'+c.l.replace(/（.*?）/g,'')+(rs?'，'+rs:'')+'。','ev');
   return {ok:true,txt:(rs?rs+'；':'')+out.join('，')}}
 X.resolveEvent=resolveEvent;
+/* v6.5 天道性格：太上无情（不偏不倚）/ 劫数天道（多降大劫）/ 慈悲天道（扶弱，逆境多缘）。离线规则版同样生效 */
+function personaMul(k,F){var p=W.ai&&W.ai.persona;if(p==='jieshu')return k==='jie'?1.5:k==='yuan'?0.75:1;if(p==='cibei')return k==='jie'?(F<0.4?0.6:0.85):k==='yuan'?(F<0.4?1.6:1.2):1;return 1}
+X.personaMul=personaMul;
 /* 叙事者：顺风多劫，逆风多缘；张力越高越快来事 */
 function storyteller(){
   W.chain=W.chain.filter(function(c){if(W.d>=c.at){queueEvent(c.id,c.data);return false}return true});
   if(W.evq.length>=3||W.d<W.nextEv)return;
   var F=W.fortune,pool=[];
   for(var id in EVENTS){var E=EVENTS[id];if(E.chain||E.sys)continue;var w=E.w();if(w<=0)continue;
-    var m=E.k==='jie'?0.4+F*1.6:E.k==='yuan'?1.6-F*1.2:E.k==='karma'?1:0.9;pool.push([id,w*m])}
+    var m=E.k==='jie'?0.4+F*1.6:E.k==='yuan'?1.6-F*1.2:E.k==='karma'?1:0.9;m*=personaMul(E.k,F);pool.push([id,w*m])}
   var tot=pool.reduce(function(a,p){return a+p[1]},0),r=rnd()*tot,pick=pool[0][0];
   for(var i=0;i<pool.length;i++){r-=pool[i][1];if(r<=0){pick=pool[i][0];break}}
   queueEvent(pick);W.nextEv=W.d+clamp(2.6-W.tension/60,0.9,2.6)*(0.8+rnd()*0.4)}

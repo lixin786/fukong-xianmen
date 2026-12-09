@@ -149,9 +149,9 @@ with sync_playwright() as p:
     st = G("(()=>{const S=window.__game.S;return {b:S.buildings.length,d:S.disciples.length,lvl:S.level,stone:Math.round(S.res.stone)}})()")
     sv = json.loads(G("localStorage.getItem('xianxia-floating-sect-v1')"))
     G("window.__game.save()"); sv2 = json.loads(G("localStorage.getItem('xianxia-floating-sect-v1')"))
-    ok('v2_to_v3_migration', st['b'] == len(v2['buildings']) and st['d'] == len(v2['disciples']) and st['lvl'] == v2['level'] and sv['v'] == 3 and isinstance(sv2.get('world'), dict) and len(sv2['world']['fac']) == 8,
+    ok('v2_to_v4_migration', st['b'] == len(v2['buildings']) and st['d'] == len(v2['disciples']) and st['lvl'] == v2['level'] and sv['v'] == 4 and isinstance(sv2.get('world'), dict) and len(sv2['world']['fac']) == 8,
        f"{st} saved v={sv['v']} world={'world' in sv2}")
-    ok('whats_new_mentions_world', '6.4' in title and '九州' in G("document.getElementById('mbox').textContent") or '6.4' in title, title)
+    ok('whats_new_after_update', '6.5' in title and '天道' in G("document.getElementById('mbox').textContent"), title)
     # 横屏截图：大地图 + 面板
     pg.set_viewport_size({'width': 844, 'height': 390}); frames(1)
     G("window.__XW.W.nextEv=1e9;window.__XW.enter(true)"); G("window.__game.S.res.stone=3000;window.__XW.dispatch('trade',5,{good:'iron',qty:3});window.__XW.advance(0.4)"); frames(3)

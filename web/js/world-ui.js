@@ -69,6 +69,7 @@ ui.fac=function(i,md){var w=W(),f=w.fac[i],F=FAC[i],pp=X.playerPower(),r=f.rel.P
   h+=btn('👥 交换质子<small>好感 ≥20 · 20 日</small>',function(){ui.pick('hostage',F.home)},'',!alive||!!war||r<20);
   h+=btn('🏆 邀约大比<small>100 灵石</small>',function(){diplo('duel',i)},'',!alive||!!war);
   h+=btn('📑 签订契约',function(){diplo('contract',i)},'',!alive||!!war||r<0);
+  h+=btn('💬 当面交谈<small>'+(window.__AI&&window.__AI.can('npc')?'云端扮演':'离线规则')+'</small>',function(){window.__AIUI&&window.__AIUI.talk('f'+i)},'',false);
   h+=btn('📍 查看领地',function(){ui.close();X.wc.goal={tx:REG[F.home].x,tz:REG[F.home].z+6,dist:110}},'',false);
   h+='</div>';open('外交 · '+F.name,h,function(m){ui.fac(i,m)},md||'p')};
 function diplo(k,i){var w=W(),f=w.fac[i],F=FAC[i],pp=X.playerPower(),s=S(),r;
@@ -146,7 +147,7 @@ ui.market=function(md){var w=W();acts={};
   var sc=md==='r'?$('wsB').scrollTop:0;open('💰 坊市',h,ui.market,md||'n');if(sc)$('wsB').scrollTop=sc};
 
 /* ---------- 编年史 ---------- */
-ui.chron=function(md){var w=W();var h='<p class="wnote">第一期由规则模板生成；第二期将交由「天道」执笔。</p><div class="chr">'+w.chron.slice().reverse().slice(0,80).map(function(c){return '<p><b>第'+c.d+'天</b>　'+esc(c.t)+'</p>'}).join('')+'</div>';open('📜 九州编年史',h,ui.chron,md||'n')};
+ui.chron=function(md){var w=W();acts={};var h='<div class="wgrid">'+btn('🖋️ 史官卷<small>'+w.ai.annals.length+' 篇</small>',function(){window.__AIUI&&window.__AIUI.annals()})+btn('🔮 天道推演<small>'+w.ai.reports.length+' 条记录</small>',function(){window.__AIUI&&window.__AIUI.reports()})+'</div><p class="wnote">下面是逐日流水；史官会定期把它撰成篇章。</p><div class="chr">'+w.chron.slice().reverse().slice(0,80).map(function(c){return '<p><b>第'+c.d+'天</b>　'+esc(c.t)+'</p>'}).join('')+'</div>';open('📜 九州编年史',h,ui.chron,md||'n')};
 
 /* ---------- 事件 ---------- */
 function showEvent(force){var w=W(),ev=w.evq[0];if(!ev)return false;var b=X.evBody(ev);
@@ -169,7 +170,7 @@ ui.showAuction=showAuction;
 
 /* ---------- 每帧 ---------- */
 ui.frame=function(dt){var w=W();hudT+=dt;if(hudT>0.5){hudT=0;ui.hud()}
-  var g=G();if(!g)return;var busy=g.isOpen('modal')||$('side').classList.contains('open');
+  var g=G();if(!g)return;var busy=g.isOpen('modal')||$('side').classList.contains('open')||!!(window.__AIUI&&window.__AIUI.isOpen());
   if(w.auc.cur&&w.d>w.auc.cur.open+1.5&&!busy){var r=X.aucClose();if(r)toast('🔨 拍卖结束：'+r.txt)}
   if(busy||Date.now()<evHold)return;
   if(w.auc.cur&&!w.auc.cur.shown){showAuction();return}
