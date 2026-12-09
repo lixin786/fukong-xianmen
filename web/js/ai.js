@@ -27,8 +27,8 @@ var PRESETS={
   silicon:{n:'硅基流动',base:'https://api.siliconflow.cn/v1',model:'deepseek-ai/DeepSeek-V4-Flash',extra:{enable_thinking:false},keyUrl:'https://cloud.siliconflow.cn/account/ak',
     note:'模型广场里的其他对话模型也可以填，名称按「组织/模型」格式。'},
   custom:{n:'自定义',base:'',model:'',extra:{},keyUrl:'',note:'任何兼容 OpenAI Chat Completions 的服务（含局域网自建，如 http://192.168.x.x:端口/v1）。'},
-  anthropic:{n:'Anthropic',base:'https://api.anthropic.com/v1/messages',model:'claude-sonnet-4-5',extra:{},keyUrl:'https://console.anthropic.com/settings/keys',note:'原生 Messages API；请求由应用转换为统一消息格式。'},
-  gemini:{n:'Gemini',base:'https://generativelanguage.googleapis.com/v1beta/models',model:'gemini-2.5-flash',extra:{},keyUrl:'https://aistudio.google.com/app/apikey',note:'原生 Gemini generateContent API；Key 通过安全请求头发送。'},
+  anthropic:{n:'Anthropic',base:'https://api.anthropic.com/v1/messages',model:'claude-sonnet-5-5',extra:{},keyUrl:'https://console.anthropic.com/settings/keys',note:'原生 Messages API；请求由应用转换为统一消息格式。'},
+  gemini:{n:'Gemini',base:'https://generativelanguage.googleapis.com/v1beta/models',model:'gemini-4-hydrogen',extra:{},keyUrl:'https://aistudio.google.com/app/apikey',note:'原生 Gemini generateContent API；Key 通过安全请求头发送。'},
   ollama:{n:'Ollama 本地',base:'http://127.0.0.1:11434/v1',model:'llama3.2',extra:{},keyUrl:'',note:'本地 OpenAI 兼容接口，不需要云端 Key。'}};
 AI.PRESETS=PRESETS;
 var PERSONA={wuqing:{n:'太上无情',d:'冷酷而公平，天地不仁，以万物为刍狗；赏罚对等，不偏袒任何一方'},

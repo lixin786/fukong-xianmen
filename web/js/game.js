@@ -4,7 +4,7 @@ var THREE=window.THREE;
 var T=2, SAVE_KEY='xianxia-floating-sect-v1';
 /* —— v6.3：宿主环境 / 版本 / 触感 —— */
 var HOST=window.AndroidHost||null;
-var APP_VER=(function(){try{return (HOST&&HOST.version&&HOST.version())||window.__APP_VER||'6.9.0'}catch(e){return '6.9.0'}})();
+var APP_VER=(function(){try{return (HOST&&HOST.version&&HOST.version())||window.__APP_VER||'6.9.1'}catch(e){return '6.9.1'}})();
 var SAVE_VER=4,WH=window.__WH=window.__WH||{},BAK_KEY=SAVE_KEY+'.bak1',BAK2_KEY=SAVE_KEY+'.bak2';
 var COARSE=(function(){try{return window.matchMedia('(pointer:coarse)').matches}catch(e){return false}})()||!!HOST;
 var VIB=(function(){try{return localStorage.getItem('xianxia-vib')!=='0'}catch(e){return true}})();
@@ -48,7 +48,7 @@ var B={
  gate:{name:'飞升台',icon:'🌟',cost:{stone:3000,wood:1500,pill:120},lvl:5,unique:true,desc:'筑成后可举宗飞升，全宗产出永久 +50%。'},
  market:{name:'坊市',icon:'🏪',cost:{stone:400,wood:240},lvl:2,workers:2,root:'shui',trade:{stone:1.5,wood:0.6,pill:0.12,qi:0.9},desc:'把灵石换成稀缺资源：每级每秒用 1.5 灵石换 0.6 灵木、0.12 灵丹、0.9 灵气（灵石不足时按比例）。需 2 名弟子劳作。'},
  beast:{name:'灵兽园',icon:'🦌',cost:{stone:320,wood:200},lvl:3,workers:1,root:'tu',prod:{stone:0.5},desc:'驯养灵兽，产出灵石；灵兽潮来时可驱兽化解，无损击退并收获声望。需 1 名弟子劳作。'},
- mystic:{name:'秘境',icon:'🧭',cost:{stone:300,wood:120,pill:3},lvl:2,desc:'连通云海深处的秘境。选中后可派 1~3 名弟子探索 60 秒，按境界带回灵丹、灵药、灵石与声望；小概率受伤。薄雾天气收获 +30%。'},
+ mystic:{name:'秘境',icon:'🧭',cost:{stone:300,wood:120,pill:3},lvl:2,desc:'连通云海深处的秘境。选中后可选「云游探索」（派 1~3 名弟子挂机 60 秒）或「秘境远征」（五层回合制）；云游探索，按境界带回灵丹、灵药、灵石与声望；小概率受伤。薄雾天气收获 +30%。'},
  tele:{name:'传送阵',icon:'🌀',cost:{stone:600,wood:150,pill:20},lvl:3,desc:'连通各座浮岛：选中后可一键跳转至任意已购入的仙山；两座仙山都有传送阵时，闲置弟子会经此迁往其他仙山。'},
  resonance:{name:'天衍台',icon:'🔮',cost:{stone:900,wood:360,pill:12},lvl:3,unique:true,prod:{qi:0.8},qicap:160,boost:0.1,desc:'以灵脉为弦、以众生为谱的共鸣中枢。灵气 +0.8/秒、修炼速度 +10%，可积蓄天衍灵机发动一次宗门律令。'}
 };
@@ -427,6 +427,9 @@ function buildIslands(){
       if(r()<0.35){var fc=[0xffffff,0xffe27a,0xf7a8c4,0xc9b6ff][(r()*4)|0],fs=0.035+r()*0.03;
         decoItem(flw,fi++,t.x*T+(r()-0.5)*1.6,h+0.12+fs,t.z*T+(r()-0.5)*1.6,fs,fs,fs,0,0,0,_c.setHex(fc).clone(),tile)}
     });
+    /* v6.9.1：石子、花按概率生成，预分配的槽位用不完；没写入的槽位是单位矩阵，会在岛心（大殿底下）画出半径 1 的球。
+       大殿被搬走后露出一块黑色六边形（func/p4_after_move.png）。只绘制实际写入的数量。 */
+    tuft.count=ti;rkm.count=ri;flw.count=fi;
     [tuft,rkm,flw].forEach(function(m){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;g.add(m)});
     var Rw=def.r*T*0.98,Hh=Rw*(1.25+r()*0.35),k,ang,rad,sc,bounce;
     def.Rw=Rw;g.add(buildIslandBody(def,Rw,Hh));g.add(buildTop(def));
@@ -1122,16 +1125,22 @@ function toastPos(){var el=document.getElementById('toast');if(!el)return;var H=
   /* v6.4：大地图抽屉打开时提示改到顶部信息条下方 */
   var ao=document.getElementById('aiov');if(ao&&ao.classList.contains('open')){var ar=ao.getBoundingClientRect();el.style.bottom='auto';el.style.top=(Math.max(ar.top,0)+58)+'px';return}
   var ws=document.getElementById('wsheet');if(ws&&ws.classList.contains('open')&&document.body.classList.contains('world')&&!document.body.classList.contains('land')){var wt=document.getElementById('wtop');el.style.bottom='auto';el.style.top=((wt?wt.getBoundingClientRect().bottom:60)+8)+'px';return}
-  el.style.top='auto';
-  ['bar','islands','info','pbar','dfBar','side','whud','wsheet'].forEach(function(id){var e=document.getElementById(id);if(!e)return;var cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.height<4||r.top<H*0.35)return;top=Math.min(top,r.top)});
-  el.style.top='auto';el.style.bottom=Math.max(12,H-top+10)+'px'}
+  el.style.top='auto';el.style.left='50%';
+  var W=window.innerWidth,info=null;
+  ['bar','islands','info','pbar','dfBar','side','whud','wsheet','goal'].forEach(function(id){var e=document.getElementById(id);if(!e)return;var cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0)return;var r=e.getBoundingClientRect();if(r.height<4||r.bottom<H*0.5)return;
+    /* v6.9.1：横屏时建筑面板贴右侧，只占右半边：提示改放到左半边，避免盖住面板文字（截图 perf_landscape_sect_dev） */
+    if(id==='info'&&r.left>W*0.35){info=r;return}top=Math.min(top,r.top)});
+  var th=el.offsetHeight||40,tb=document.getElementById('top'),hud=tb?tb.getBoundingClientRect().bottom:60;var gl=document.getElementById('goal');if(gl&&gl.offsetHeight&&getComputedStyle(gl).display!=='none'){var gr=gl.getBoundingClientRect();if(gr.bottom<H*0.5)hud=Math.max(hud,gr.bottom)}
+  if(info){el.style.left=Math.max(th,info.left/2)+'px'}
+  if(top-th-10<hud+8){el.style.bottom='auto';el.style.top=(hud+8)+'px';return}
+  el.style.bottom=Math.max(12,H-top+10)+'px'}
 function toastNext(){var el=document.getElementById('toast');tCur=TQ.shift()||null;if(!el)return;
   if(!tCur){el.style.opacity=0;el.style.pointerEvents='none';return}
   el.innerHTML='';var sp=document.createElement('span');sp.textContent=tCur.msg;el.appendChild(sp);
   if(tCur.action){var b=document.createElement('button');b.className='tact';b.textContent=tCur.label||'撤销';var act=tCur.action;
     b.onclick=function(e){e.stopPropagation();clearTimeout(tTimer);tCur=null;el.style.opacity=0;el.style.pointerEvents='none';act();setTimeout(toastNext,120)};el.appendChild(b);el.style.pointerEvents='auto'}
   else el.style.pointerEvents='none';
-  toastPos();el.style.opacity=1;clearTimeout(tTimer);tTimer=setTimeout(function(){el.style.opacity=0;el.style.pointerEvents='none';tTimer=setTimeout(toastNext,260)},tDur(tCur))}
+  toastPos();el.style.opacity=1;clearTimeout(tTimer);clearInterval(toastPos._iv);toastPos._iv=setInterval(function(){if(+el.style.opacity>0)toastPos();else clearInterval(toastPos._iv)},300);tTimer=setTimeout(function(){el.style.opacity=0;el.style.pointerEvents='none';tTimer=setTimeout(toastNext,260)},tDur(tCur))}
 function unlocked(type){return B[type].lvl<=S.level}
 function capOf(){
   var c=SECT[S.level].cap;
@@ -1744,7 +1753,7 @@ function select(id){
     var bt2=document.createElement('button');bt2.className='btn'+(def.id===ti?' primary':'');bt2.textContent='🌀 传送至 '+def.name;bt2.onclick=function(){teleportTo(def)};row.appendChild(bt2)})}
   if(b.type==='resonance'){var er=document.createElement('button');er.className='btn primary';er.textContent='🔮 打开天衍共鸣';er.onclick=resonanceUI;row.appendChild(er)}
   if(b.type==='mystic'){var eb=document.createElement('button');eb.className='btn primary';eb.textContent=S.exp?'探索中（剩余 '+S.exp.t+' 秒）':'派人探索';
-    eb.onclick=expUI;eb._can=function(){return !S.exp};eb._txt=function(){return S.exp?'探索中（剩余 '+S.exp.t+' 秒）':'派人探索'};row.appendChild(eb)}
+    eb.onclick=function(){expUI()};eb._can=function(){return true};eb._txt=function(){return S.exp?'入秘境（云游剩余 '+S.exp.t+' 秒）':'入秘境'};row.appendChild(eb)}
   SC.bButtons(b,row);
   var cl=document.createElement('button');cl.className='btn';cl.textContent='关闭';cl.onclick=function(){select(null)};row.appendChild(cl);
   box._id=id;box.style.display='block';document.body.classList.add('hasinfo');
@@ -2123,7 +2132,10 @@ function expDone(){var e=S.exp;if(!e)return;S.exp=null;
   e.ds.forEach(function(x){var dd=S.disciples.filter(function(q){return q.seed===x.seed})[0];if(dd){dd.away=false;dd.job='idle';if(dd.mesh)dd.mesh.visible=true}});
   modal('🧭 秘境归来','探索队带回：<b>灵丹 +'+pill+'</b>、<b>灵药 +'+herb+'</b>、<b>灵石 +'+stone+'</b>、<b>声望 +'+repv+'</b>。'+(hurt?'<br><span style="color:#ffb4a8">'+hurt+' 途中受伤，修为倒退并闭关调息。</span>':''),[{label:'收下',primary:true,fn:function(){}}]);
   refreshAll()}
-function expUI(){if(S.exp){modal('🧭 秘境探索','探索队仍在秘境中，剩余 <b>'+S.exp.t+'</b> 秒。',[{label:'知道了',primary:true,fn:function(){}}]);return}
+/* v6.9.1：「秘境」建筑与菜单里的「秘境远征」是两种玩法。选中建筑时先让玩家二选一并写清区别（交付书三-5）。 */
+function expUI(direct){var R=window.__release;if(!direct&&R&&R.expedition){modal('🧭 秘境','两种入秘境的方式：<br><b>云游探索</b>：派 1~3 名弟子挂机 '+EXP_T+' 秒，自动带回灵丹、灵药、灵石、声望，偶尔受伤。<br><b>秘境远征</b>：五层回合制，逐层选择进退，越深奖励越高，也可能败退负伤。',
+    [{label:'🧭 云游探索（'+EXP_T+' 秒）',primary:true,fn:function(){setTimeout(function(){expUI(true)},30)}},{label:'🌀 秘境远征（五层）',fn:function(){setTimeout(function(){R.expedition()},30)}},{label:'取消',fn:function(){}}]);return}
+  if(S.exp){modal('🧭 秘境探索','探索队仍在秘境中，剩余 <b>'+S.exp.t+'</b> 秒。',[{label:'知道了',primary:true,fn:function(){}}]);return}
   var h='<p>选择 1~3 名弟子前往秘境（'+EXP_T+' 秒）。境界越高收获越多；小概率受伤。薄雾天气收获 +30%。</p><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">';
   S.disciples.forEach(function(d,i){if(d.secl>0||d.away)return;h+='<button class="btn exd" data-i="'+i+'" style="text-align:left">'+d.name+' · '+stageText(d)+' · <span style="opacity:.75">'+ROOTS[rootOf(d)].name+'</span></button>'});
   h+='</div>';modal('🧭 秘境探索',h,[{label:'出发（已选 0 人）',primary:true,fn:function(){}},{label:'取消',fn:function(){}}],true);
@@ -2307,7 +2319,7 @@ var _sv=new THREE.Vector3();
 X.shock=function(p,a){_sv.copy(p).project(camera);if(_sv.z>1)return;U.shC.value.set(_sv.x*0.5+0.5,_sv.y*0.5+0.5);U.shT.value=0.001;U.shA.value=a||1};
 /* ---------- 飘字 ---------- */
 var txts=[];
-X.text=function(p,str,col,big){var el=document.createElement('div');el.textContent=str;el.style.cssText='position:fixed;left:0;top:0;pointer-events:none;z-index:9;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 10px '+(col||'#fff')+';color:'+(col||'#fff')+';font-size:'+(big?20:14)+'px;transition:none';
+X.text=function(p,str,col,big){var el=document.createElement('div');el.textContent=str;el.style.cssText='position:fixed;left:0;top:0;pointer-events:none;z-index:4;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 10px '+(col||'#fff')+';color:'+(col||'#fff')+';font-size:'+(big?20:14)+'px;transition:none';
   document.body.appendChild(el);txts.push({el:el,p:p.clone(),t:0})};
 function updTexts(dt){var r=canvas.getBoundingClientRect();for(var i=txts.length-1;i>=0;i--){var o=txts[i];o.t+=dt;if(o.t>1.6){o.el.remove();txts.splice(i,1);continue}
   _sv.copy(o.p);_sv.y+=o.t*0.9;_sv.project(camera);var x=r.left+(_sv.x+1)/2*r.width,y=r.top+(1-_sv.y)/2*r.height;
@@ -2938,7 +2950,8 @@ function onboard(){
   modal('🏯 欢迎来到浮空仙门',h,[{label:'开始修行',primary:true,fn:function(){}}],true);
   try{localStorage.setItem(ONB_KEY,'1');localStorage.setItem('xianxia-seen-v24','1')}catch(e){}}
 function whatsNew(){
-  var h='<p><b>🏯 v6.9 · 九州霸业</b></p><p>• 菜单新增「九州霸业」分组：占领领地、开设分舵、迫敌称臣；大地图上可看到行军、围城、分舵与各州地标。</p><p>• 每三十日一届宗门大比与天骄榜；五层秘境远征（力战 / 智取 / 绕行 / 撤退）；弟子有了性格、出身、师承与羁绊。</p><p>• 贵客来访与多幕天道剧本；成就与图鉴、3 个存档位、离线收益（最多 8 小时）、设置（字体、色弱配色、音量、难度）与错误日志。</p><p>• AI 天道新增 Anthropic、Gemini、Ollama 本地，支持费用估算与省钱模式。建筑 2 级起有脊兽檐灯，4 级起有灵纹。灵药有了仓储上限。</p>'+'<p><b>🤖 云端天道 · 第二期</b></p><p>• 菜单 →「🤖 AI 天道设置」：填入你自己的大模型 API（DeepSeek、通义千问、Kimi、智谱 GLM、硅基流动或任何 OpenAI 兼容服务），点「测试连接」即可启用。Key 只存在本机，不进存档。</p><p>• 天道推演：每隔若干天把九州大势交给模型推演，降下大事与天机谶语；可选「太上无情 / 劫数天道 / 慈悲天道」三种性格。</p><p>• NPC 对话：与各派掌门、传功长老、行商、本宗弟子当面交谈；他们记得你，谈判、劝降、收徒、讨价还价都能谈出结果（每日有上限，话术刷不了数值）。</p><p>• 史官：把《九州编年史》撰成篇章，随时翻阅。</p><p>• 不填 API、断网或模型出错时，自动退回离线规则版，游戏照常运行。</p><p style="opacity:.75;font-size:12px">旧存档已自动升级到 v4，宗门与九州进度不变。</p>';
+  var h='<p><b>🔧 v6.9.1 · 修缮</b></p><p>• 大地图更流畅：行军、旗帜、围城环与分舵合并绘制；竖屏能看全九州。</p><p>• 修复大殿搬走后地面露出黑色六边形；提示条不再被折行或盖住面板文字。</p><p>• 选中「秘境」建筑时可选云游探索或五层远征；AI 预设模型更新为 Claude Sonnet 5.5、Gemini 4 Hydrogen。</p>'+
+'<p><b>🏯 v6.9 · 九州霸业</b></p><p>• 菜单新增「九州霸业」分组：占领领地、开设分舵、迫敌称臣；大地图上可看到行军、围城、分舵与各州地标。</p><p>• 每三十日一届宗门大比与天骄榜；五层秘境远征（力战 / 智取 / 绕行 / 撤退）；弟子有了性格、出身、师承与羁绊。</p><p>• 贵客来访与多幕天道剧本；成就与图鉴、3 个存档位、离线收益（最多 8 小时）、设置（字体、色弱配色、音量、难度）与错误日志。</p><p>• AI 天道新增 Anthropic、Gemini、Ollama 本地，支持费用估算与省钱模式。建筑 2 级起有脊兽檐灯，4 级起有灵纹。灵药有了仓储上限。</p>'+'<p><b>🤖 云端天道 · 第二期</b></p><p>• 菜单 →「🤖 AI 天道设置」：填入你自己的大模型 API（DeepSeek、通义千问、Kimi、智谱 GLM、硅基流动或任何 OpenAI 兼容服务），点「测试连接」即可启用。Key 只存在本机，不进存档。</p><p>• 天道推演：每隔若干天把九州大势交给模型推演，降下大事与天机谶语；可选「太上无情 / 劫数天道 / 慈悲天道」三种性格。</p><p>• NPC 对话：与各派掌门、传功长老、行商、本宗弟子当面交谈；他们记得你，谈判、劝降、收徒、讨价还价都能谈出结果（每日有上限，话术刷不了数值）。</p><p>• 史官：把《九州编年史》撰成篇章，随时翻阅。</p><p>• 不填 API、断网或模型出错时，自动退回离线规则版，游戏照常运行。</p><p style="opacity:.75;font-size:12px">旧存档已自动升级到 v4，宗门与九州进度不变。</p>';
   modal('✨ 已更新到 v'+APP_VER,h,[{label:'去设置 AI',fn:function(){setTimeout(function(){try{window.__AIUI.openSettings()}catch(e){}},30)}},{label:'知道了',primary:true,fn:function(){}}],true)}
 /* —— 存档导出 / 导入 —— */
 var EXP_PREFIX='FKXM1:';

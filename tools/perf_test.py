@@ -6,9 +6,13 @@ SwiftShader frame times are only a relative signal; the hard gates are device-in
 import sys, json
 from playwright.sync_api import sync_playwright
 url, out = sys.argv[1], sys.argv[2]
-# 预算 = v6.5.0 同场景实测最大值 × ~1.15（v6.5：宗门横屏发达 219 次 / 30.8 万三角形；大地图 38 次 / 0.62 万三角形）。
-# v6.9 新增行军、分舵、附庸旗、地标，大地图另留 40 次余量。
-BUDGET = {'sect': {'calls': 255, 'triangles': 360000}, 'world': {'calls': 80, 'triangles': 15000}}
+import os
+# 红线（任务 1）：每个场景的 draw call 不超过 v6.5.0 同场景实测值 × 1.3。基线来自 tools/perf-v650-baseline.json（同脚本、SwiftShader）。
+# 三角形数不设红线，只记录（v6.9 新增地标与建筑细节）；另设一个宽松上限防止失控。
+RATIO = 1.3
+BASE = {(r['orient'], r['view'], r['developed']): r for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'perf-v650-baseline.json')))['results']}
+TRI_CAP = {'sect': 450000, 'world': 60000}
+BUDGET = {'%s/%s/%s' % (k[0], k[1], 'dev' if k[2] else 'new'): {'calls': int(v['calls'] * RATIO), 'base': v['calls']} for k, v in BASE.items()}
 DEVELOP = r"""()=>{const g=window.__game,S=g.S,X=window.__XWI,E=X.EXT;S.res.stone=99999;S.res.wood=99999;S.res.herb=2000;g.setLevel?g.setLevel(5):0;S.level=5;
   window.__SC&&window.__SC._t&&window.__SC._t.own();const types=['field','wood','mine','dorm','alchemy','forge','library','train','array','market','shield','beast'];let n=0;
   for(const t of g.tiles.values()){if(n>=types.length)break;if(t.b||!S.owned[t.isl])continue;if(g.place(types[n],t.x,t.z,true))n++}
@@ -33,9 +37,9 @@ with sync_playwright() as p:
                 if view == 'world': pg.evaluate('window.__XW.enter(true)'); pg.wait_for_timeout(2500)
                 s = pg.evaluate(STATS); s.update({'orient': orient, 'view': view, 'developed': dev, 'setup': info}); res.append(s)
                 pg.screenshot(path=f"{out}/perf_{orient}_{view}_{'dev' if dev else 'new'}.png")
-                bd = BUDGET[view]
-                if s['calls'] > bd['calls'] or s['triangles'] > bd['triangles']: fails.append(s)
-                print(f"{orient:9s} {view:5s} {'developed' if dev else 'new':9s} calls {s['calls']:4d} tris {s['triangles']:7d} geo {s['geometries']:4d} tex {s['textures']:3d} avg {s['avg']}ms p95 {s['p95']}ms")
+                bk = BASE[(orient, view, dev)]; lim = int(bk['calls'] * RATIO); s['base_calls'] = bk['calls']; s['limit'] = lim; s['delta_pct'] = round((s['calls'] / bk['calls'] - 1) * 100, 1)
+                if s['calls'] > lim or s['triangles'] > TRI_CAP[view]: fails.append(s)
+                print(f"{orient:9s} {view:5s} {'developed' if dev else 'new':9s} calls {s['calls']:4d} (v6.5 {bk['calls']:4d}, {s['delta_pct']:+.0f}%, limit {lim}) tris {s['triangles']:7d} geo {s['geometries']:4d} tex {s['textures']:3d} avg {s['avg']}ms p95 {s['p95']}ms")
             c.close()
     b.close()
 json.dump({'budget': BUDGET, 'results': res, 'fails': fails}, open(f'{out}/perf.json', 'w'), ensure_ascii=False, indent=1)

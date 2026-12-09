@@ -1,0 +1,139 @@
+{
+ "budget": {
+  "sect": {
+   "calls": 160,
+   "triangles": 450000
+  },
+  "world": {
+   "calls": 90,
+   "triangles": 60000
+  }
+ },
+ "results": [
+  {
+   "calls": 86,
+   "triangles": 163458,
+   "geometries": 68,
+   "textures": 24,
+   "avg": 369,
+   "p95": 711.2,
+   "orient": "portrait",
+   "view": "sect",
+   "developed": false,
+   "setup": null
+  },
+  {
+   "calls": 35,
+   "triangles": 6200,
+   "geometries": 85,
+   "textures": 34,
+   "avg": 96.4,
+   "p95": 380,
+   "orient": "portrait",
+   "view": "world",
+   "developed": false,
+   "setup": null
+  },
+  {
+   "calls": 121,
+   "triangles": 201022,
+   "geometries": 134,
+   "textures": 30,
+   "avg": 435.8,
+   "p95": 880.6,
+   "orient": "portrait",
+   "view": "sect",
+   "developed": true,
+   "setup": {
+    "b": 19,
+    "lv": "5555555555555555515"
+   }
+  },
+  {
+   "calls": 38,
+   "triangles": 6206,
+   "geometries": 151,
+   "textures": 43,
+   "avg": 106.9,
+   "p95": 405,
+   "orient": "portrait",
+   "view": "world",
+   "developed": true,
+   "setup": {
+    "b": 19,
+    "lv": "5555555555555555515"
+   }
+  },
+  {
+   "calls": 134,
+   "triangles": 226462,
+   "geometries": 84,
+   "textures": 25,
+   "avg": 440.3,
+   "p95": 978,
+   "orient": "landscape",
+   "view": "sect",
+   "developed": false,
+   "setup": null
+  },
+  {
+   "calls": 35,
+   "triangles": 6200,
+   "geometries": 101,
+   "textures": 35,
+   "avg": 130.2,
+   "p95": 505.9,
+   "orient": "landscape",
+   "view": "world",
+   "developed": false,
+   "setup": null
+  },
+  {
+   "calls": 219,
+   "triangles": 307768,
+   "geometries": 198,
+   "textures": 32,
+   "avg": 633.4,
+   "p95": 1286.9,
+   "orient": "landscape",
+   "view": "sect",
+   "developed": true,
+   "setup": {
+    "b": 19,
+    "lv": "5555555555555555515"
+   }
+  },
+  {
+   "calls": 38,
+   "triangles": 6206,
+   "geometries": 215,
+   "textures": 45,
+   "avg": 153.4,
+   "p95": 686.1,
+   "orient": "landscape",
+   "view": "world",
+   "developed": true,
+   "setup": {
+    "b": 19,
+    "lv": "5555555555555555515"
+   }
+  }
+ ],
+ "fails": [
+  {
+   "calls": 219,
+   "triangles": 307768,
+   "geometries": 198,
+   "textures": 32,
+   "avg": 633.4,
+   "p95": 1286.9,
+   "orient": "landscape",
+   "view": "sect",
+   "developed": true,
+   "setup": {
+    "b": 19,
+    "lv": "5555555555555555515"
+   }
+  }
+ ]
+}

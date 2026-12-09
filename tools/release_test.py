@@ -131,7 +131,7 @@ with sync_playwright() as p:
     # 11 服务商适配：请求体与解析
     r = G("""(()=>{const A=window.__AI,old=A.cfg();const M=[{role:'system',content:'SYS'},{role:'user',content:'hi'},{role:'assistant',content:'a'},{role:'user',content:'b'}];
       A.setCfg({preset:'anthropic',base:'https://api.anthropic.com/v1/messages',model:'claude-x'});const an=A.buildReq(M);
-      A.setCfg({preset:'gemini',base:'https://generativelanguage.googleapis.com/v1beta/models',model:'gemini-2.5-flash'});const ge=A.buildReq(M);
+      A.setCfg({preset:'gemini',base:'https://generativelanguage.googleapis.com/v1beta/models',model:'gemini-4-hydrogen'});const ge=A.buildReq(M);
       A.setCfg({preset:'ollama',base:'http://127.0.0.1:11434/v1',model:'llama3.2'});const ol=A.buildReq(M);
       A.setCfg({preset:'deepseek',base:'https://api.deepseek.com',model:'deepseek-flash'});const ds=A.buildReq(M);A.setCfg(old);
       const n1=A.normalizeProvider('anthropic',{content:[{type:'text',text:'X'},{type:'text',text:'Y'}],usage:{input_tokens:3,output_tokens:4}});
@@ -140,7 +140,7 @@ with sync_playwright() as p:
       return {an:[an.url,an.headers['x-api-key'],an.body.system,an.body.messages.length,an.body.messages[0].role],ge:[ge.url,ge.headers['x-goog-api-key'],ge.body.systemInstruction.parts[0].text,ge.body.contents[1].role],
         ol:[ol.url,'Authorization' in ol.headers],ds:[ds.url,ds.headers.Authorization],n:[n1.text,n1.usage.in,n2.text,n2.usage.out,n3.text,n4.text]}})()""")
     ok('provider_anthropic', r['an'] == ['https://api.anthropic.com/v1/messages', '{{KEY}}', 'SYS', 3, 'user'], r['an'])
-    ok('provider_gemini', r['ge'][0] == 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent' and r['ge'][1] == '{{KEY}}' and r['ge'][2] == 'SYS' and r['ge'][3] == 'model', r['ge'])
+    ok('provider_gemini', r['ge'][0] == 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' and r['ge'][1] == '{{KEY}}' and r['ge'][2] == 'SYS' and r['ge'][3] == 'model', r['ge'])
     ok('provider_ollama_nokey', r['ol'] == ['http://127.0.0.1:11434/v1/chat/completions', False], r['ol'])
     ok('provider_openai', r['ds'] == ['https://api.deepseek.com/chat/completions', 'Bearer {{KEY}}'], r['ds'])
     ok('provider_normalize', r['n'] == ['XY', 3, 'G', 6, 'O', None], r['n'])
@@ -157,6 +157,9 @@ with sync_playwright() as p:
     G("window.__XW.enter(true)"); pg.wait_for_timeout(2500)
     r = G("(()=>{const M=window.__XWI.EXT.map;return {ley:!!M.ley,hi:!!M.hi,armies:Object.keys(M.armies).length,branch:Object.keys(M.branch),flags:Object.keys(M.flags)}})()")
     ok('map_visuals', r['ley'] and r['hi'] and r['armies'] >= 1 and r['branch'] == ['8'] and r['flags'] == ['0'], r)
+    # v6.9.1：宗门岛装饰实例只绘制写入过的槽位（未写入的单位矩阵槽会在岛心画出黑色六边形）
+    r = G("""(()=>{const I=new THREE.Matrix4(),m=new THREE.Matrix4();let bad=0;window.__game.scene.traverse(o=>{if(!o.isInstancedMesh)return;for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);if(m.equals(I))bad++}});return bad})()""")
+    ok('no_identity_instances', r == 0, r)
     pg.screenshot(path=f'{out}/r_world_map.png')
     G("window.__XW.exit(true)"); pg.wait_for_timeout(1200)
 

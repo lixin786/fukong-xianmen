@@ -313,38 +313,56 @@ function landmarks(scene){var L=[],B=THREE,i,p;
   for(var c=0;c<40;c++){var x=Math.random()*128,y=Math.random()*128,r=6+Math.random()*18,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)}
   var ct=new THREE.CanvasTexture(cc);ct.wrapS=ct.wrapT=THREE.RepeatWrapping;ct.repeat.set(3,3);
   MAP.hi=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshBasicMaterial({map:ct,transparent:true,opacity:0.35,depthWrite:false}));MAP.hi.rotation.x=-Math.PI/2;MAP.hi.position.y=46;MAP.hi.renderOrder=2;scene.add(MAP.hi)}
-var ARMY_GEO=null;
-function armyMesh(col){if(!ARMY_GEO)ARMY_GEO={body:new THREE.ConeGeometry(0.9,2.6,5),pole:new THREE.CylinderGeometry(0.15,0.15,6,4),flag:new THREE.PlaneGeometry(2.6,1.6)};
-  var g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:col});
-  for(var i=0;i<3;i++){var b=new THREE.Mesh(ARMY_GEO.body,m);b.position.set((i-1)*1.8,1.3,(i%2)*1.2);g.add(b)}
-  var pole=new THREE.Mesh(ARMY_GEO.pole,new THREE.MeshLambertMaterial({color:0x5a3a22}));pole.position.set(0,3,-1);g.add(pole);
-  var flag=new THREE.Mesh(ARMY_GEO.flag,new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide}));flag.position.set(1.3,5.2,-1);g.add(flag);g.userData.flag=flag;return g}
+/* 行军与附庸旗：所有军队与旗帜共用 3 个 InstancedMesh（士兵、旗杆、旗面，按实例上色），围城环共用 1 个，分舵合并为 1 个网格。
+   v6.9.0 每支军队 5 次绘制、每个分舵 2~7 次；v6.9.1 起这部分固定最多 5 次。 */
+var ARMY_CAP=24,UNITS=[],INST=null,_m=new THREE.Matrix4(),_m2=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Color();
+var LOC_BODY=[0,1,2].map(function(i){return new THREE.Matrix4().makeTranslation((i-1)*1.8,1.3,(i%2)*1.2)}),LOC_POLE=new THREE.Matrix4().makeTranslation(0,3,-1);
+function inst(scene){if(INST)return INST;
+  function im(geo,mat,n){var m=new THREE.InstancedMesh(geo,mat,n);m.count=0;m.visible=false;m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.setColorAt(0,_c.set(0xffffff));m.instanceColor.setUsage(THREE.DynamicDrawUsage);scene.add(m);return m}
+  INST={body:im(new THREE.ConeGeometry(0.9,2.6,5),new THREE.MeshLambertMaterial({color:0xffffff}),ARMY_CAP*3),
+    pole:im(new THREE.CylinderGeometry(0.15,0.15,6,4),new THREE.MeshLambertMaterial({color:0xffffff}),ARMY_CAP),
+    flag:im(new THREE.PlaneGeometry(2.6,1.6),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}),ARMY_CAP),
+    ring:im(new THREE.TorusGeometry(25,0.7,6,48),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.7,depthWrite:false}),12),
+    branch:null};
+  INST.body.name='armies';INST.ring.name='siegeRings';return INST}
+/* 一个逻辑单位：位置、朝向、缩放、旗面摆动角。MAP.armies / MAP.flags 里存的就是它（保留 .g 以兼容旧接口：.g.position/.g.rotation/.g.scale） */
+function armyMesh(col){var u={col:col,g:{position:new THREE.Vector3(),rotation:{y:0},scale:new THREE.Vector3(1,1,1),userData:{flag:{rotation:{y:0}}}}};UNITS.push(u);return u}
+function dropUnit(u){var i=UNITS.indexOf(u);if(i>=0)UNITS.splice(i,1)}
+function writeUnits(){if(!INST)return;var n=Math.min(UNITS.length,ARMY_CAP),bi=0;
+  for(var i=0;i<n;i++){var u=UNITS[i],g=u.g;_m.compose(g.position,_q.setFromEuler(_e.set(0,g.rotation.y,0)),g.scale);_c.set(u.col);
+    for(var k=0;k<3;k++){INST.body.setMatrixAt(bi,_m2.multiplyMatrices(_m,LOC_BODY[k]));INST.body.setColorAt(bi,_c);bi++}
+    INST.pole.setMatrixAt(i,_m2.multiplyMatrices(_m,LOC_POLE));INST.pole.setColorAt(i,_c.set(0x5a3a22));
+    _m2.compose(_v.set(1.3,5.2,-1),_q.setFromEuler(_e.set(0,g.userData.flag.rotation.y,0)),_s.set(1,1,1));INST.flag.setMatrixAt(i,_m2.premultiply(_m));INST.flag.setColorAt(i,_c.set(u.col))}
+  [['body',bi],['pole',n],['flag',n]].forEach(function(p){var m=INST[p[0]];m.count=p[1];m.visible=p[1]>0;m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true})}
 function facCol(f){return f==='P'?0xffd86b:new THREE.Color(FAC[f].col).getHex()}
-function dropObj(scene,o){scene.remove(o);o.traverse(function(c){if(c.material&&c.material.dispose)c.material.dispose()})}
-function mapSync(scene){var w=W(),x=ensure();if(!w||!x)return;var seen={};
+function branchGeo(){var x=ensure(),L=[];Object.keys(x.br).forEach(function(r){var b=x.br[r],ox=REG[r].x+9,oz=REG[r].z+9;
+    for(var k=0;k<b.lvl;k++){var s=1-k*0.25;L.push([new THREE.BoxGeometry(5*s,2.2,4*s),0xf3efe4,M4(ox,3+k*3,oz,1)],[new THREE.ConeGeometry(4.4*s,1.8,4),0x2f5a5a,M4(ox,5+k*3,oz,1,Math.PI/4)])}
+    L.push([new THREE.SphereGeometry(0.7,8,6),0xffd86b,M4(ox,6.4+(b.lvl-1)*3,oz,1)])});return L.length?geoMerge(L):null}
+function mapSync(scene){var w=W(),x=ensure();if(!w||!x)return;var seen={},I=inst(scene);
   /* 行军：每场战争一支军队，从进攻方领地开向防守方的前线领地 */
   w.wars.forEach(function(wr){var key=wr.a+'|'+wr.b;seen[key]=1;if(MAP.armies[key])return;
     var tgt=wr.b==='P'?4:(X.regionsOf(wr.b).filter(function(r){return !REG[r.id].home})[0]||{id:homeOf(wr.b)}).id;
-    var A=MAP.armies[key]={g:armyMesh(facCol(wr.a)),from:homeOf(wr.a),to:tgt,ph:Math.random()*6};scene.add(A.g)});
-  Object.keys(MAP.armies).forEach(function(k){if(!seen[k]){dropObj(scene,MAP.armies[k].g);delete MAP.armies[k]}});
-  /* 围城环：交战中的区域 */
-  w.regions.forEach(function(R,i){var s=MAP.siege[i];if(R.war&&!REG[i].home){if(!s){s=MAP.siege[i]=new THREE.Mesh(new THREE.TorusGeometry(25,0.7,6,48),new THREE.MeshBasicMaterial({color:0xff4433,transparent:true,opacity:0.7,depthWrite:false}));
-      s.rotation.x=Math.PI/2;s.position.set(REG[i].x,3.2,REG[i].z);scene.add(s)}s.visible=true}else if(s)s.visible=false});
-  /* 分舵：己方领地上的楼阁，等级越高层数越多 */
-  Object.keys(MAP.branch).forEach(function(r){var b=x.br[r];if(!b||MAP.branch[r].userData.lvl!==b.lvl){dropObj(scene,MAP.branch[r]);delete MAP.branch[r]}});
-  Object.keys(x.br).forEach(function(r){if(MAP.branch[r])return;var b=x.br[r],g=new THREE.Group(),wall=new THREE.MeshLambertMaterial({color:0xf3efe4}),roof=new THREE.MeshLambertMaterial({color:0x2f5a5a});
-    for(var k=0;k<b.lvl;k++){var s=1-k*0.25,bx=new THREE.Mesh(new THREE.BoxGeometry(5*s,2.2,4*s),wall);bx.position.y=3+k*3;g.add(bx);
-      var rf=new THREE.Mesh(new THREE.ConeGeometry(4.4*s,1.8,4),roof);rf.position.y=5+k*3;rf.rotation.y=Math.PI/4;g.add(rf)}
-    var orb=new THREE.Mesh(new THREE.SphereGeometry(0.7,8,6),new THREE.MeshBasicMaterial({color:0xffd86b}));orb.position.y=6.4+(b.lvl-1)*3;g.add(orb);
-    g.position.set(REG[r].x+9,0,REG[r].z+9);g.userData.lvl=b.lvl;scene.add(g);MAP.branch[r]=g});
+    var A=armyMesh(facCol(wr.a));A.from=homeOf(wr.a);A.to=tgt;A.ph=Math.random()*6;MAP.armies[key]=A});
+  Object.keys(MAP.armies).forEach(function(k){if(!seen[k]){dropUnit(MAP.armies[k]);delete MAP.armies[k]}});
+  /* 围城环：交战中的区域（共用一个实例化网格） */
+  var rc=0;w.regions.forEach(function(R,i){if(R.war&&!REG[i].home&&rc<12){MAP.siege[i]=1;I.ring.setMatrixAt(rc,M4(REG[i].x,3.2,REG[i].z,1,0,Math.PI/2));I.ring.setColorAt(rc,_c.set(0xff4433));rc++}else delete MAP.siege[i]});
+  I.ring.count=rc;I.ring.visible=rc>0;I.ring.instanceMatrix.needsUpdate=true;I.ring.instanceColor.needsUpdate=true;
+  /* 分舵：己方领地上的楼阁，等级越高层数越多；全部分舵合成一个网格，等级或数量变化时重建 */
+  var sig=Object.keys(x.br).sort().map(function(r){return r+':'+x.br[r].lvl}).join(',');
+  if(sig!==MAP.brSig){MAP.brSig=sig;if(I.branch){scene.remove(I.branch);I.branch.geometry.dispose()}I.branch=null;
+    var bg=branchGeo();if(bg){I.branch=new THREE.Mesh(bg,new THREE.MeshLambertMaterial({vertexColors:true}));I.branch.name='branches';scene.add(I.branch)}
+    Object.keys(MAP.branch).forEach(function(r){if(!x.br[r])delete MAP.branch[r]});Object.keys(x.br).forEach(function(r){MAP.branch[r]={userData:{lvl:x.br[r].lvl}}})}
   /* 附庸旗：金色军旗插在附庸势力的本部 */
-  Object.keys(MAP.flags).forEach(function(f){if(!x.vas[f]){dropObj(scene,MAP.flags[f]);delete MAP.flags[f]}});
-  Object.keys(x.vas).forEach(function(f){if(MAP.flags[f])return;var g=armyMesh(0xffd86b),r=homeOf(+f);g.scale.set(1.3,1.3,1.3);g.position.set(REG[r].x-9,2,REG[r].z+8);scene.add(g);MAP.flags[f]=g})}
+  Object.keys(MAP.flags).forEach(function(f){if(!x.vas[f]){dropUnit(MAP.flags[f]);delete MAP.flags[f]}});
+  Object.keys(x.vas).forEach(function(f){if(MAP.flags[f])return;var u=armyMesh(0xffd86b),r=homeOf(+f);u.g.scale.set(1.3,1.3,1.3);u.g.position.set(REG[r].x-9,2,REG[r].z+8);u.flagOnly=1;MAP.flags[f]=u});
+  writeUnits()}
 function mapAnim(dt,time){Object.keys(MAP.armies).forEach(function(k){var A=MAP.armies[k],a=REG[A.from],b=REG[A.to],t=0.35+0.3*(0.5+0.5*Math.sin(time*0.35+A.ph));
     A.g.position.set(a.x+(b.x-a.x)*t,3+Math.abs(Math.sin(time*3+A.ph))*0.4,a.z+(b.z-a.z)*t);A.g.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);A.g.userData.flag.rotation.y=Math.sin(time*4+A.ph)*0.3});
-  Object.keys(MAP.siege).forEach(function(i){var s=MAP.siege[i];if(s.visible){var k=1+Math.sin(time*3)*0.04;s.scale.set(k,k,1);s.material.opacity=0.45+Math.sin(time*3)*0.25}});
+  Object.keys(MAP.flags).forEach(function(f){MAP.flags[f].g.userData.flag.rotation.y=Math.sin(time*3)*0.3});
+  if(INST&&INST.ring.visible){var k=1+Math.sin(time*3)*0.04;INST.ring.material.opacity=0.45+Math.sin(time*3)*0.25;INST.ring.scale.set(1,1,1)}
   if(MAP.ley)MAP.ley.material.opacity=0.3+Math.sin(time*1.5)*0.15;if(MAP.hi)MAP.hi.material.map.offset.y=(time*0.006)%1;
-  Object.keys(MAP.flags).forEach(function(f){MAP.flags[f].userData.flag.rotation.y=Math.sin(time*3)*0.3})}
+  if(UNITS.length)writeUnits()}
 if(X.mapHooks){X.mapHooks.build.push(landmarks);X.mapHooks.sync.push(mapSync);X.mapHooks.anim.push(mapAnim)}
 
 /* ================= 对外接口（UI 与测试） ================= */

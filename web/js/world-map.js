@@ -163,7 +163,7 @@ function animMap(dt,time){var w=W();w.missions.forEach(function(m){var tk=tokens
   warS.forEach(function(s){if(s.visible)s.position.y=18+Math.sin(time*4)*0.5});
   X.mapHook('anim',dt,time)}
 function applyWC(dt){if(wc.goal){var k=1-Math.exp(-dt*5);wc.dist+=(wc.goal.dist-wc.dist)*k;wc.tx+=(wc.goal.tx-wc.tx)*k;wc.tz+=(wc.goal.tz-wc.tz)*k;if(Math.abs(wc.goal.dist-wc.dist)<0.3&&Math.abs(wc.goal.tx-wc.tx)<0.2&&Math.abs(wc.goal.tz-wc.tz)<0.2)wc.goal=null}
-  wc.dist=clamp(wc.dist,55,440);wc.tx=clamp(wc.tx,-95,95);wc.tz=clamp(wc.tz,-90,100);var pt=clamp(0.82+(wc.dist-55)/385*0.36,0.8,1.18);
+  wc.dist=clamp(wc.dist,55,540);if(scene2&&scene2.fog){scene2.fog.near=Math.max(380,wc.dist*0.9+60);scene2.fog.far=scene2.fog.near+520}wc.tx=clamp(wc.tx,-95,95);wc.tz=clamp(wc.tz,-90,100);var pt=clamp(0.82+(wc.dist-55)/385*0.36,0.8,1.18);
   cam2.position.set(wc.tx+wc.dist*Math.cos(pt)*Math.sin(wc.yaw),wc.dist*Math.sin(pt),wc.tz+wc.dist*Math.cos(pt)*Math.cos(wc.yaw));cam2.lookAt(wc.tx,0,wc.tz)}
 X.wc=wc;
 
@@ -200,7 +200,9 @@ function exit(quick){if(!active||busy)return false;busy=true;X.ui.close();
   var go=function(){active=false;document.body.classList.remove('world');var c=G().cam;c.dist=140;c.tx=0;c.tz=2;G().zoomTo(54);G().layout();fade(false);busy=false};
   if(quick){go();return true}wc.goal={tx:0,tz:2,dist:58};setTimeout(function(){fade(true,go)},quick?0:220);return true}
 X.enter=enter;X.exit=exit;X.isActive=function(){return active};
-function fitDist(){var a=window.innerWidth/window.innerHeight;return clamp(150/(0.414*Math.min(a,1.35))*0.72,180,420)}
+/* v6.9.1：按宽、高两个方向分别求能装下九州（半宽约 92、半深约 92）的距离，取大者。
+   竖屏原来被 420 截断，左右两列州被裁掉；横屏原来只按宽算，上下被顶栏和底栏挡住。 */
+function fitDist(){var a=window.innerWidth/window.innerHeight,dW=92/(0.414*a)*1.05,dH=92/0.414*0.89/0.74;return clamp(Math.max(dW,dH),180,520)}
 X.fitDist=fitDist;
 function resize(){if(!cam2)return;sprites=sprites.filter(function(s){return !!s.parent});sprites.forEach(fitSprite);cam2.aspect=window.innerWidth/window.innerHeight;cam2.updateProjectionMatrix()}
 window.addEventListener('resize',resize);

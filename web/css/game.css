@@ -347,3 +347,7 @@ body.rf-color #top .chip b,body.rf-color #goalText{color:#b7f1ff!important}
 body.rf-color .rfok,body.rf-color .rft .rfme td{color:#7fd4ff}
 body.rf-color .rfbar i{background:linear-gradient(90deg,#3a7bd5,#7fd4ff)}
 #rfConsent{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:rgba(18,24,34,.92);color:#eef;font-size:12.5px;line-height:1.5}#rfConsent span{flex:1 1 200px}#rfConsent .btn{min-height:44px}
+
+/* v6.9.1：left:50% 让提示框的可用宽度只剩半屏，短句被折成两行（「藏经阁 升至 5 / 级」）。改为按内容取宽，上限不变。 */
+#toast{width:max-content;max-width:min(92vw,460px);box-sizing:border-box}
+#toast>span{min-width:0}
