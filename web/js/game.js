@@ -428,8 +428,8 @@ function buildIslands(){
         decoItem(flw,fi++,t.x*T+(r()-0.5)*1.6,h+0.12+fs,t.z*T+(r()-0.5)*1.6,fs,fs,fs,0,0,0,_c.setHex(fc).clone(),tile)}
     });
     /* v6.9.1：石子、花按概率生成，预分配的槽位用不完；没写入的槽位是单位矩阵，会在岛心（大殿底下）画出半径 1 的球。
-       大殿被搬走后露出一块黑色六边形（func/p4_after_move.png）。只绘制实际写入的数量。 */
-    tuft.count=ti;rkm.count=ri;flw.count=fi;
+       大殿被搬走后露出一块黑色六边形（func/p4_after_move.png）。把没用到的槽位缩放为 0。 */
+    [[tuft,ti],[rkm,ri],[flw,fi]].forEach(function(q){_m4.makeScale(0,0,0);for(var u=q[1];u<q[0].count;u++)q[0].setMatrixAt(u,_m4)});
     [tuft,rkm,flw].forEach(function(m){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;g.add(m)});
     var Rw=def.r*T*0.98,Hh=Rw*(1.25+r()*0.35),k,ang,rad,sc,bounce;
     def.Rw=Rw;g.add(buildIslandBody(def,Rw,Hh));g.add(buildTop(def));
