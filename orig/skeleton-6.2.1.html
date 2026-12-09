@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>浮空仙门 · 仙门规制版</title>
+<meta name="description" content="上帝视角的 3D 修仙宗门沙盒游戏：在悬浮于云海之上的仙山群岛上自由建造灵田、矿脉、聚灵阵与炼丹房，招募弟子修炼突破，逐步壮大你的宗门。">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="tags"></div>
+
+<div id="top">
+  <div class="chip panel" title="宗门等级与声望">🏯 <b id="r_lvl">1</b><span class="lb">级宗门</span> · 🏵 <b id="r_rep">0</b></div>
+  <div class="chip panel res" title="灵石">🪨 <span class="lb">灵石</span><b id="r_stone">0</b><small id="p_stone"></small></div>
+  <div class="chip panel res" title="灵木">🪵 <span class="lb">灵木</span><b id="r_wood">0</b><small id="p_wood"></small></div>
+  <div class="chip panel res" title="灵药">🌿 <span class="lb">灵药</span><b id="r_herb">0</b><small id="p_herb"></small></div>
+  <div class="chip panel res" title="灵丹">💊 <span class="lb">灵丹</span><b id="r_pill">0</b><small id="p_pill"></small></div>
+  <div class="chip panel res" title="灵气">✨ <span class="lb">灵气</span><b id="r_qi">0</b><small id="p_qi"></small></div>
+  <div class="chip panel res" title="弟子">🧑 <span class="lb">弟子</span><b id="r_dis">0/0</b></div>
+  <div class="spacer"></div>
+  <div class="chip panel" id="cWx" style="cursor:pointer" title="天象（点击可祈天）"><span id="wx">☀️ 晴</span> · <span id="clock">第1天 卯时</span></div>
+  <div class="chip panel desk" style="gap:3px;padding:3px 5px">
+    <button class="btn spd" id="sp0" data-v="0" style="padding:2px 7px">⏸</button>
+    <button class="btn spd on" id="sp1" data-v="1" style="padding:2px 7px">1×</button>
+    <button class="btn spd" id="sp2" data-v="2" style="padding:2px 7px">2×</button>
+    <button class="btn spd" id="sp3" data-v="4" style="padding:2px 7px">4×</button>
+  </div>
+  <button class="btn desk" id="bHelp">帮助</button>
+  <button class="btn desk" id="bSave">存档</button>
+  <button class="btn desk" id="bUndo" disabled title="撤销上一步（Ctrl+Z）">↩ 撤销</button>
+  <button class="btn desk" id="bRoster" title="查看全部弟子">📋 名册</button>
+</div>
+
+<div id="actions">
+  <button class="btn primary" id="bRecruit">🧑 招募弟子</button>
+  <button class="btn" id="bSect">🏯 升级宗门</button>
+  <div id="mbtn">
+    <button class="btn" id="bNew">✨ 新玩法</button>
+    <button class="btn" id="bRoster2">📋 名册</button>
+    <button class="btn" id="bSpd">⏩ 1×</button>
+    <button class="btn" id="bMenu">☰ 菜单</button>
+  </div>
+</div>
+<div id="goal" class="panel"><button class="gx" id="goalX" title="收起指引">✕</button><div id="goalText"></div></div>
+<button class="btn" id="bGoal">📜 指引</button>
+
+<div id="side">
+  <div class="shead">菜单 <button class="btn" id="bSideX">✕</button></div>
+  <div id="views">
+    <button class="btn" data-v="god" title="高空俯视全宗（快捷键 1）">上帝</button>
+    <button class="btn" data-v="free" title="低角度自由环视（快捷键 2）">自由</button>
+    <button class="btn" data-v="orbit" title="环绕当前仙山旋转预览（快捷键 3）">环绕</button>
+    <button class="btn" data-v="follow" title="跟随一名弟子（快捷键 4）">追随</button>
+  </div>
+  <div id="cam">
+    <button class="btn" id="cL" title="左转">⟲</button>
+    <button class="btn" id="cR" title="右转">⟳</button>
+    <button class="btn" id="cI" title="拉近">＋</button>
+    <button class="btn" id="cO" title="拉远">－</button>
+    <button class="btn" id="cT" title="切换俯视 / 平视">俯</button>
+    <button class="btn" id="cH" title="镜头回正">⌂</button>
+  </div>
+  <button class="btn" id="bRot" title="旋转建筑朝向（快捷键 R）">⟳ 旋转建筑</button>
+  <button class="btn" id="bPray" title="改换天象">🌤️ 祈天</button>
+  <button class="btn" id="bLay" title="宗门布局">🧭 宗门布局</button>
+  <button class="btn" id="bEdict" title="天衍共鸣">🔮 天衍共鸣</button>
+  <button class="btn" id="bDef" title="守山试炼">⚔️ 守山试炼</button>
+  <button class="btn" id="bAch" title="成就">🏆 成就</button>
+  <button class="btn" id="bQ" title="切换画质">画质：精致</button>
+  <button class="btn" id="bSnd" title="音效">🔊 音效</button>
+  <button class="btn" id="bStyle" title="切换画风（国风贴图 / 写实材质）">画风：国风</button>
+  <button class="btn" id="bNew2">✨ 新玩法（重制版）</button>
+  <button class="btn mob" id="bHelp2">帮助</button>
+  <button class="btn mob" id="bSave2">存档</button>
+  <button class="btn mob" id="bUndo2" disabled>↩ 撤销</button>
+  <button class="btn" id="bReset">重置存档</button>
+</div>
+
+<div id="fbar" class="panel"></div>
+<div id="islands"></div>
+<div id="pbar" class="panel"><span id="pname"></span><button class="btn primary" id="pOK">✔ 放置</button><button class="btn" id="pRot">⟳ 旋转</button><button class="btn" id="pCancel">✕ 取消</button></div>
+<div id="info" class="panel"></div>
+<div id="bar"></div>
+<div id="flash"></div>
+<div id="toast" class="panel"></div>
+<div id="modal"><div class="box panel" id="mbox"></div></div>
+<div id="err"></div>
+
+<!--SCRIPTS-->
+</body>
+</html>

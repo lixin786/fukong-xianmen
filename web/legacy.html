@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset="utf-8"><script>
+/* 仅供外壳在首次启动时读取旧版（file:// 源）localStorage 存档 */
+(function(){var o={},n=0;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('xianxia-')===0){o[k]=localStorage.getItem(k);n++}}}catch(e){}
+try{LegacyHost.done(n?JSON.stringify(o):'')}catch(e){}})();
+</script>
