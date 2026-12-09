@@ -207,7 +207,7 @@ with sync_playwright() as p:
       return {b:g.S.buildings.length,d:g.S.disciples.length,stone:Math.round(g.S.res.stone),chron:w.chron.length,contracts:w.contracts.length,rel0:w.fac[0].rel.P,ai:!!w.ai&&w.ai.persona,v:sv.v,mf:sv.migratedFrom,title:(window.__titles||[]).find(t=>t.includes('已更新'))||(window.__titles||[]).join('|')}})()""")
     ok('v3_to_v4_migration_lossless', r['b'] == len(v3['buildings']) and r['d'] == len(v3['disciples']) and r['chron'] >= len(v3['world']['chron']) and r['contracts'] == len(v3['world']['contracts'])
        and r['rel0'] == v3['world']['fac'][0]['rel']['P'] and r['ai'] == 'wuqing' and r['v'] == 4, r)
-    ok('whats_new_mentions_ai', r['title'] and '6.5' in r['title'], r['title'])
+    ok('whats_new_mentions_ai', r['title'] and ('v' + pg2.evaluate('window.__game.version')) in r['title'] and '天道' in pg2.evaluate("document.getElementById('mbox').textContent"), r['title'])
     pg2.close()
 
     # 测试故意制造的 401/404/500/超时会让浏览器打印 Failed to load resource，这些来自 mock 服务，不算页面错误

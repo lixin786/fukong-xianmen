@@ -66,13 +66,17 @@ UI.settings=function(md){var c=draft||(draft=AI.cfg()),P=AI.PRESETS,ki=AI.keyInf
   h+='<h4>功能开关</h4><div class="agrid g3">'+[['td','🔮 天道推演'],['npc','💬 NPC 对话'],['sg','🖋️ 史官']].map(function(o){return btn((c.on[o[0]]?'✅ ':'⬜ ')+o[1],function(){keep();draft.on[o[0]]=!draft.on[o[0]];UI.settings('r')},c.on[o[0]]?'sel':'')}).join('')+'</div>';
   h+='<h4>费用控制</h4><div class="agrid g2"><label class="af"><span>每日调用上限（次）</span><input id="aCalls" type="number" inputmode="numeric" min="5" max="2000" value="'+c.dailyCalls+'"></label>'+
     '<label class="af"><span>每日 token 预算</span><input id="aTok" type="number" inputmode="numeric" min="5000" max="5000000" step="1000" value="'+c.dailyTokens+'"></label>'+
-    '<label class="af"><span>超时（秒）</span><input id="aTo" type="number" inputmode="numeric" min="5" max="120" value="'+c.timeout+'"></label></div>';
+    '<label class="af"><span>超时（秒）</span><input id="aTo" type="number" inputmode="numeric" min="5" max="120" value="'+c.timeout+'"></label>'+
+    '<label class="af"><span>输入单价（元/百万 token）</span><input id="aPin" type="number" inputmode="decimal" min="0" max="1000" step="0.1" value="'+c.priceIn+'"></label>'+
+    '<label class="af"><span>输出单价（元/百万 token）</span><input id="aPout" type="number" inputmode="decimal" min="0" max="1000" step="0.1" value="'+c.priceOut+'"></label></div>';
+  h+='<div class="agrid g2">'+btn((c.lowCost?'✅ ':'⬜ ')+'💰 省钱模式',function(){keep();draft.lowCost=!draft.lowCost;if(draft.lowCost){draft.every=Math.max(draft.every,30);draft.dailyCalls=Math.min(draft.dailyCalls,30)}UI.settings('r')},c.lowCost?'sel':'')+'</div>';
+  h+='<p class="anote">省钱模式：推演至少 30 天一次、每日最多 30 次、单次回复不超过 320 token。单价请按服务商官网价目填写，默认 0 只统计 token。</p>';
   h+='<details class="adv"><summary>高级：附加请求参数（JSON）</summary><textarea id="aExtra" class="iota" spellcheck="false" placeholder="'+esc(JSON.stringify(pr.extra||{}))+'">'+esc(c.extra)+'</textarea><p class="anote">留空则用服务商默认（上面灰字）。用于关闭思考模式等；服务商不认时会自动去掉重试一次。</p></details>';
   h+='<div class="agrid g2">'+btn('💾 保存',function(){saveForm(true)},'primary')+btn('🔌 测试连接',function(b){if(!saveForm(false))return;testMsg='⏳ 正在连接 '+esc(draft.model||'')+' …';UI.settings('r');
       AI.test().then(function(r){testMsg=esc(r.msg);if(UI.isOpen()&&cur===UI.settings)UI.settings('r')})})+'</div>';
   if(testMsg)h+='<p class="atest" id="aTest">'+testMsg+'</p>';
   h+='<h4>用量</h4><p class="anote">今日：调用 <b>'+st.calls+'</b> / '+c.dailyCalls+' 次 · 输入 '+fmtN(st.tin)+' · 输出 '+fmtN(st.tout)+' token（预算 '+fmtN(c.dailyTokens)+'）'+(st.fail?' · 失败 '+st.fail+' 次':'')+
-    '<br>累计：'+st.allCalls+' 次 · '+fmtN(st.allTok)+' token'+(st.lastOk?'<br>最近成功：'+new Date(st.lastOk.at).toLocaleTimeString()+' · '+esc(st.lastOk.model)+' · '+(st.lastOk.ms/1000).toFixed(1)+' 秒':'')+
+    '<br>累计：'+st.allCalls+' 次 · '+fmtN(st.allTok)+' token（输入 '+fmtN(st.allIn|0)+' · 输出 '+fmtN(st.allOut|0)+'）'+(c.priceIn||c.priceOut?' · 估算费用 ¥'+AI.cost().yuan.toFixed(2):'')+(st.lastOk?'<br>最近成功：'+new Date(st.lastOk.at).toLocaleTimeString()+' · '+esc(st.lastOk.model)+' · '+(st.lastOk.ms/1000).toFixed(1)+' 秒':'')+
     (st.lastErr?'<br><span class="kb">最近错误：'+esc(st.lastErr.msg)+'</span>':'')+'</p>';
   h+='<div class="agrid g2">'+btn('🔮 立即推演一次',function(){saveForm(false);UI.close();AI.runTiandao(true)})+btn('📜 推演记录',function(){UI.reports('p')})+btn('🖋️ 史官卷',function(){UI.annals('p')})+btn('🧹 重置用量统计',function(){AI.resetStats();UI.settings('r')})+'</div>';
   h+='<p class="apriv">🔒 隐私：API Key 只保存在这台设备上'+(window.AndroidHost?'（Android 密钥库加密，页面脚本也读不到原文）':'')+'，不会写进存档，也不会出现在导出的存档码里。启用后，世界摘要和你与 NPC 的对话内容会发送给你选择的服务商，费用由你的账户承担。</p>';
@@ -82,6 +86,7 @@ UI.settings._live=false;
 function keep(){if(!draft)return;var g=function(id){var e=$(id);return e?e.value:null};
   if(g('aBase')!=null)draft.base=g('aBase');if(g('aModel')!=null)draft.model=g('aModel');if(g('aTemp')!=null)draft.temp=+g('aTemp');
   if(g('aCalls')!=null)draft.dailyCalls=+g('aCalls');if(g('aTok')!=null)draft.dailyTokens=+g('aTok');if(g('aTo')!=null)draft.timeout=+g('aTo');if(g('aExtra')!=null)draft.extra=g('aExtra');
+  if(g('aPin')!=null)draft.priceIn=+g('aPin');if(g('aPout')!=null)draft.priceOut=+g('aPout');
   var k=$('aKey');if(k&&k.value.trim())draft._key=k.value.trim()}
 function saveForm(say){keep();var c=draft;var bad=c.base?AI.urlCheck(c.base.replace(/\/+$/,'')+'/chat/completions'):'请填写 Base URL';
   if(bad){toast('⚠ '+bad,{now:true});return false}if(!String(c.model||'').trim()){toast('⚠ 请填写模型名',{now:true});return false}

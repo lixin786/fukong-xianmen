@@ -26,7 +26,10 @@ var PRESETS={
     note:'GLM-4.7-Flash 为官方标注的免费文本模型；4.7 系列默认开启思考，这里已关闭。'},
   silicon:{n:'硅基流动',base:'https://api.siliconflow.cn/v1',model:'deepseek-ai/DeepSeek-V4-Flash',extra:{enable_thinking:false},keyUrl:'https://cloud.siliconflow.cn/account/ak',
     note:'模型广场里的其他对话模型也可以填，名称按「组织/模型」格式。'},
-  custom:{n:'自定义',base:'',model:'',extra:{},keyUrl:'',note:'任何兼容 OpenAI Chat Completions 的服务（含局域网自建，如 http://192.168.x.x:端口/v1）。'}};
+  custom:{n:'自定义',base:'',model:'',extra:{},keyUrl:'',note:'任何兼容 OpenAI Chat Completions 的服务（含局域网自建，如 http://192.168.x.x:端口/v1）。'},
+  anthropic:{n:'Anthropic',base:'https://api.anthropic.com/v1/messages',model:'claude-sonnet-4-5',extra:{},keyUrl:'https://console.anthropic.com/settings/keys',note:'原生 Messages API；请求由应用转换为统一消息格式。'},
+  gemini:{n:'Gemini',base:'https://generativelanguage.googleapis.com/v1beta/models',model:'gemini-2.5-flash',extra:{},keyUrl:'https://aistudio.google.com/app/apikey',note:'原生 Gemini generateContent API；Key 通过安全请求头发送。'},
+  ollama:{n:'Ollama 本地',base:'http://127.0.0.1:11434/v1',model:'llama3.2',extra:{},keyUrl:'',note:'本地 OpenAI 兼容接口，不需要云端 Key。'}};
 AI.PRESETS=PRESETS;
 var PERSONA={wuqing:{n:'太上无情',d:'冷酷而公平，天地不仁，以万物为刍狗；赏罚对等，不偏袒任何一方'},
   jieshu:{n:'劫数天道',d:'喜降大劫：战火、天灾、背叛接连而来，但劫后必留一线生机'},
@@ -36,12 +39,13 @@ AI.PERSONA=PERSONA;
 /* ================= 设置与用量（设备级，不随存档）================= */
 var CFG_KEY='fkai-cfg',ST_KEY='fkai-stats',WEBKEY='fkai-key';
 var DEF={enabled:false,preset:'deepseek',base:PRESETS.deepseek.base,model:PRESETS.deepseek.model,temp:0.8,every:10,dailyCalls:80,dailyTokens:150000,timeout:30,
-  on:{td:true,npc:true,sg:true},extra:''};
+  on:{td:true,npc:true,sg:true},extra:'',lowCost:false,priceIn:0,priceOut:0};
 function load(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var cfg=Object.assign({},DEF,load(CFG_KEY,{}));cfg.on=Object.assign({},DEF.on,cfg.on||{});
 function sanitizeCfg(c){c.temp=clamp(num(c.temp,0.8),0,1.5);c.every=clamp(Math.round(num(c.every,10)),3,60);c.dailyCalls=clamp(Math.round(num(c.dailyCalls,80)),5,2000);
   c.dailyTokens=clamp(Math.round(num(c.dailyTokens,150000)),5000,5000000);c.timeout=clamp(Math.round(num(c.timeout,30)),5,120);if(!PRESETS[c.preset])c.preset='custom';
+  c.lowCost=!!c.lowCost;c.priceIn=clamp(num(c.priceIn,0),0,1000);c.priceOut=clamp(num(c.priceOut,0),0,1000);
   c.base=String(c.base||'').trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');c.model=String(c.model||'').trim();c.extra=String(c.extra||'');return c}
 sanitizeCfg(cfg);
 AI.cfg=function(){return JSON.parse(JSON.stringify(cfg))};
@@ -50,8 +54,10 @@ AI.setCfg=function(c){var old=cfg.base;cfg=sanitizeCfg(Object.assign({},cfg,c,{o
   AI.emit();return AI.cfg()};
 function today(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 var st=load(ST_KEY,{});
-function stats(){if(st.day!==today()){st.day=today();st.calls=0;st.tin=0;st.tout=0;st.fail=0}['calls','tin','tout','fail','allCalls','allTok','allFail'].forEach(function(k){st[k]=st[k]|0});return st}
+function stats(){if(st.day!==today()){st.day=today();st.calls=0;st.tin=0;st.tout=0;st.fail=0}['calls','tin','tout','fail','allCalls','allTok','allFail','allIn','allOut'].forEach(function(k){st[k]=st[k]|0});return st}
 AI.stats=function(){return JSON.parse(JSON.stringify(stats()))};
+/* 费用估算：单价由玩家按服务商价目填写（元 / 百万 token），默认 0 表示只统计 token */
+AI.cost=function(){var s=stats();return {tin:s.allIn,tout:s.allOut,yuan:(s.allIn*cfg.priceIn+s.allOut*cfg.priceOut)/1e6}};
 AI.resetStats=function(){st={};stats();store(ST_KEY,st);AI.emit()};
 function extraParams(){if(cfg.extra.trim()){try{var e=JSON.parse(cfg.extra);return e&&typeof e==='object'&&!Array.isArray(e)?e:{}}catch(er){return {}}}return (PRESETS[cfg.preset]||{}).extra||{}}
 AI.extraValid=function(t){if(!String(t||'').trim())return true;try{var e=JSON.parse(t);return !!e&&typeof e==='object'&&!Array.isArray(e)}catch(er){return false}};
@@ -68,7 +74,7 @@ AI.setKey=function(key){key=String(key||'').trim();if(!key)return {err:'Key 为�
 AI.clearKey=function(){if(NATIVE&&HOST.keyClear)HOST.keyClear();try{localStorage.removeItem(WEBKEY)}catch(e){}AI.emit()};
 /* 导出码二次保险：万一某个值里出现了 Key 原文，替换掉 */
 AI.scrub=function(o){var k=load(WEBKEY,null);if(!k||!k.k||k.k.length<6)return o;for(var p in o){if(typeof o[p]==='string'&&o[p].indexOf(k.k)>=0)o[p]=o[p].split(k.k).join('')}return o};
-AI.ready=function(){return !!(cfg.enabled&&cfg.base&&cfg.model&&AI.keyInfo().has)};
+AI.ready=function(){return !!(cfg.enabled&&cfg.base&&cfg.model&&(cfg.preset==='ollama'||AI.keyInfo().has))};
 AI.can=function(f){return AI.ready()&&!!cfg.on[f]};
 
 /* ================= HTTP：安卓走原生通道（绕开跨域），网页走 fetch ================= */
@@ -119,26 +125,48 @@ var busy={};AI.busy=busy;
 var listeners=[];AI.on=function(f){listeners.push(f)};AI.emit=function(){listeners.forEach(function(f){try{f()}catch(e){}})};
 function setBusy(k,label){if(label)busy[k]=label;else delete busy[k];AI.emit()}
 
-/* ================= Chat Completions ================= */
+/* ================= 服务商适配：统一输入 OpenAI 风格 messages，统一输出 {text, usage} =================
+   anthropic = Messages API；gemini = generateContent；其余（含 Ollama 本地、自定义）= OpenAI Chat Completions。
+   Key 一律写成 {{KEY}} 占位，由原生层（或网页版 httpPost）替换，并受 host 绑定约束。流式输出暂不开放：原生通道是一次性回调，无法安全地分段取消。 */
+AI.PROVIDER_CAPS={openai:{stream:false},anthropic:{stream:false},gemini:{stream:false}};
+function kindOf(){return cfg.preset==='anthropic'?'anthropic':cfg.preset==='gemini'?'gemini':'openai'}
+AI.kindOf=kindOf;
+function buildReq(messages,opt,ex){var k=kindOf(),P=PRESETS[cfg.preset]||{},mt=opt.maxTokens||400;if(cfg.lowCost&&!opt.test)mt=Math.min(mt,320);
+  var temp=opt.temp!=null?opt.temp:cfg.temp,sys=[],rest=[];
+  messages.forEach(function(m){if(m.role==='system')sys.push(String(m.content));else rest.push({role:m.role==='assistant'?'assistant':'user',content:String(m.content)})});
+  if(k==='anthropic'){var ms=[];rest.forEach(function(m){var l=ms[ms.length-1];if(l&&l.role===m.role)l.content+='\n\n'+m.content;else ms.push({role:m.role,content:m.content})});
+    if(!ms.length||ms[0].role!=='user')ms.unshift({role:'user',content:'（开始）'});
+    var h={'x-api-key':'{{KEY}}','anthropic-version':'2023-06-01'};if(!NATIVE)h['anthropic-dangerous-direct-browser-access']='true';
+    return {url:/\/messages$/.test(cfg.base)?cfg.base:cfg.base+'/messages',headers:h,body:{model:cfg.model,max_tokens:mt,system:sys.join('\n\n'),messages:ms,temperature:clamp(temp,0,1)}}}
+  if(k==='gemini'){var b={contents:rest.map(function(m){return {role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}}),generationConfig:{maxOutputTokens:mt,temperature:temp}};
+    if(sys.length)b.systemInstruction={parts:[{text:sys.join('\n\n')}]};
+    var base=cfg.base.replace(/\/models\/[^\/]+$/,'/models');if(!/\/models$/.test(base))base+='/models';
+    return {url:base+'/'+encodeURIComponent(cfg.model)+':generateContent',headers:{'x-goog-api-key':'{{KEY}}'},body:b}}
+  var body={model:cfg.model,messages:messages,max_tokens:mt,stream:false};if(!P.noTemp)body.temperature=temp;for(var q in ex)if(!(q in body))body[q]=ex[q];
+  var hd={};if(cfg.preset!=='ollama'||AI.keyInfo().has)hd.Authorization='Bearer {{KEY}}';
+  return {url:cfg.base+'/chat/completions',headers:hd,body:body}}
+AI.buildReq=function(m,o){return buildReq(m,o||{},{})};
+AI.normalizeProvider=function(p,j){j=j&&typeof j==='object'?j:{};var u=j.usage||{};
+  if(p==='anthropic'){var ok=Array.isArray(j.content);return {text:ok?j.content.filter(function(c){return c&&c.type==='text'&&typeof c.text==='string'}).map(function(c){return c.text}).join(''):null,usage:{in:u.input_tokens|0,out:u.output_tokens|0}}}
+  if(p==='gemini'){var c=j.candidates&&j.candidates[0],ps=c&&c.content&&c.content.parts,um=j.usageMetadata||{};
+    return {text:Array.isArray(ps)?ps.filter(function(x){return x&&!x.thought}).map(function(x){return typeof x.text==='string'?x.text:''}).join(''):null,usage:{in:um.promptTokenCount|0,out:um.candidatesTokenCount|0}}}
+  var m=j.choices&&j.choices[0]&&j.choices[0].message;return {text:m&&typeof m.content==='string'?m.content:null,usage:{in:u.prompt_tokens|0,out:u.completion_tokens|0},model:j.model}};
 var inflight=0;
 AI.chat=function(messages,opt){opt=opt||{};
   if(!cfg.base||!cfg.model)return Promise.reject(err('nocfg','还没有填写 Base URL 或模型名。'));
   if(!opt.test){if(!cfg.enabled)return Promise.reject(err('off','云端天道未启用。'));
     var t=stats();if(t.calls>=cfg.dailyCalls)return Promise.reject(err('budget','今日调用次数已达上限（'+cfg.dailyCalls+' 次），已改用离线规则版。可在 AI 设置里调高。'));
     if(t.tin+t.tout>=cfg.dailyTokens)return Promise.reject(err('budget','今日 token 预算已用完（'+cfg.dailyTokens+'），已改用离线规则版。'))}
-  var body={model:cfg.model,messages:messages,max_tokens:opt.maxTokens||400,stream:false};var P=PRESETS[cfg.preset]||{};
-  if(!P.noTemp)body.temperature=opt.temp!=null?opt.temp:cfg.temp;
-  var ex=opt.noExtra?{}:extraParams();for(var k in ex)if(!(k in body))body[k]=ex[k];
-  var url=cfg.base+'/chat/completions',t0=Date.now();inflight++;
-  var req=httpPost(url,{'Authorization':'Bearer {{KEY}}'},JSON.stringify(body),cfg.timeout*1000);
+  var kind=kindOf(),ex=opt.noExtra||kind!=='openai'?{}:extraParams(),rq=buildReq(messages,opt,ex),t0=Date.now();inflight++;
+  var req=httpPost(rq.url,rq.headers,JSON.stringify(rq.body),cfg.timeout*1000);
   var p=req.then(function(r){inflight--;if(r.status===-3)throw err('cancel','已取消');var s=stats();s.calls++;s.allCalls++;
     if(r.status===400&&!opt.noExtra&&Object.keys(ex).length){store(ST_KEY,st);return AI.chat(messages,Object.assign({},opt,{noExtra:true}))}
     if(r.status<200||r.status>=300){s.fail++;s.allFail++;var h=humanErr(r);st.lastErr={at:Date.now(),msg:h.msg};store(ST_KEY,st);AI.emit();throw err(h.code,h.msg,{status:r.status})}
     var j=null;try{j=JSON.parse(r.body)}catch(e){}
-    var msg=j&&j.choices&&j.choices[0]&&j.choices[0].message;var text=msg&&typeof msg.content==='string'?msg.content:null;
-    if(text==null){s.fail++;s.allFail++;st.lastErr={at:Date.now(),msg:'返回格式不是 Chat Completions'};store(ST_KEY,st);AI.emit();throw err('format','服务商返回的内容不是标准的 Chat Completions 格式。')}
-    var u=j.usage||{},tin=u.prompt_tokens|0,tout=u.completion_tokens|0;if(!tin&&!tout){tin=Math.round(JSON.stringify(messages).length/1.6);tout=Math.round(text.length/1.3)}
-    s.tin+=tin;s.tout+=tout;s.allTok+=tin+tout;st.lastOk={at:Date.now(),ms:Date.now()-t0,model:j.model||cfg.model};store(ST_KEY,st);AI.emit();
+    var n=AI.normalizeProvider(kind,j),text=j?n.text:null;
+    if(text==null){s.fail++;s.allFail++;st.lastErr={at:Date.now(),msg:'返回格式无法识别'};store(ST_KEY,st);AI.emit();throw err('format','服务商返回的内容格式无法识别（当前按 '+({openai:'Chat Completions',anthropic:'Anthropic Messages',gemini:'Gemini generateContent'})[kind]+' 解析）。')}
+    var tin=n.usage.in,tout=n.usage.out;if(!tin&&!tout){tin=Math.round(JSON.stringify(messages).length/1.6);tout=Math.round(text.length/1.3)}
+    s.tin+=tin;s.tout+=tout;s.allTok+=tin+tout;s.allIn+=tin;s.allOut+=tout;st.lastOk={at:Date.now(),ms:Date.now()-t0,model:n.model||cfg.model};store(ST_KEY,st);AI.emit();
     return {text:text,usage:{in:tin,out:tout},ms:Date.now()-t0}},function(e){inflight--;throw e});
   p.cancel=req.cancel;return p};
 
@@ -163,7 +191,6 @@ function callJSON(messages,opt,check){var req=null,cancelled=false;
     attempt(1,messages)});
   p.cancel=function(){cancelled=true;if(req&&req.cancel)req.cancel()};return p}
 AI.callJSON=callJSON;
-
 /* 测试连接：不计入每日上限，结果用人话说明 */
 AI.test=function(){var t0=Date.now();
   return AI.chat([{role:'system',content:'#task=test\n这是连通性测试。只输出 JSON：{"ok":true,"say":"一句不超过10字的仙侠风问候"}'},{role:'user',content:'测试'}],{test:true,maxTokens:60,temp:0.3})
@@ -309,6 +336,7 @@ function mem(id){var w=W(),m=w.ai.npc[id];var n=AI.npcOf(id);
   var ks=Object.keys(w.ai.npc);if(ks.length>40){ks.sort(function(a,b){return (w.ai.npc[a].last|0)-(w.ai.npc[b].last|0)});ks.slice(0,ks.length-40).forEach(function(k){if(k!==id)delete w.ai.npc[k]})}
   return m}
 AI.mem=function(id){return mem(id)};
+AI.remember=function(id,t){var m=mem(id);remember(m,t);m.last=Date.now()};
 function remember(m,t){t=clip(t,30);if(!t)return;m.mem.push(t);while(m.mem.length>6){var o=m.mem.shift();m.sum=clip((m.sum?m.sum+'；':'')+o,140);if(m.sum.length>=140)m.sum=m.sum.slice(-120)}}
 var NPC_LIM={turns:10,relUp:8,relDown:-15,impDay:12};AI.NPC_LIM=NPC_LIM;
 /* 套话检测：玩家试图改规则/要资源 → 本轮所有正向结果作废（引擎上限照样兜底） */

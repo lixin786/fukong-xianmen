@@ -26,6 +26,8 @@ with sync_playwright() as p:
         if quiet:
             G("window.__game.back()")  # 关掉引导/更新说明
             G("window.__XW.W.nextEv=1e9")  # 测试期间不让叙事者随机插事件
+            # v6.9 的定期事件（贵客来访 / 宗门大比 / 天道剧本）同样推迟，由 release_test.py 单独覆盖
+            G("(()=>{const E=window.__XWI.EXT;if(E){const x=E.ensure();x.visit.next=x.tour.next=x.sc.next=1e9}})()")
     def frames(n=3): pg.wait_for_timeout(400 * n)
 
     # 1 进出大地图
@@ -73,7 +75,8 @@ with sync_playwright() as p:
     big = [a for a in alog if a in ('faction.declare_war', 'faction.make_peace', 'faction.ally', 'region.transfer')]
     chron = G("window.__XW.W.chron.length")
     ok('faction_tick_changes_world', snap != snap2 and len(alog) > 0, f'big moves={big[:6]} chron={chron}\n   before={snap}\n   after ={snap2}')
-    G("window.__XW.W.evq.length=0;window.__XW.W.chain.length=0")
+    # 推进 30 天时拍卖会可能恰好在最后 1.5 天内开场，弹窗会先于事件出现（v6.5 同样复现）；本步只测事件，先收起拍卖
+    G("window.__XW.W.evq.length=0;window.__XW.W.chain.length=0;if(window.__XW.W.auc.cur){window.__XW.W.auc.cur=null;window.__XW.W.auc.next=window.__XWI.day()+8;window.__game.closeModal()}")
 
     # 4 事件选择生效（界面点选）
     s0 = G("window.__game.S.res.stone")
@@ -152,7 +155,7 @@ with sync_playwright() as p:
     G("window.__game.save()"); sv2 = json.loads(G("localStorage.getItem('xianxia-floating-sect-v1')"))
     ok('v2_to_v4_migration', st['b'] == len(v2['buildings']) and st['d'] == len(v2['disciples']) and st['lvl'] == v2['level'] and sv['v'] == 4 and isinstance(sv2.get('world'), dict) and len(sv2['world']['fac']) == 8,
        f"{st} saved v={sv['v']} world={'world' in sv2}")
-    ok('whats_new_after_update', '6.5' in title and '天道' in G("document.getElementById('mbox').textContent"), title)
+    ok('whats_new_after_update', ('v' + G('window.__game.version')) in title and '天道' in G("document.getElementById('mbox').textContent"), title)
     # 横屏截图：大地图 + 面板
     pg.set_viewport_size({'width': 844, 'height': 390}); frames(1)
     G("window.__XW.W.nextEv=1e9;window.__XW.enter(true)"); G("window.__game.S.res.stone=3000;window.__XW.dispatch('trade',5,{good:'iron',qty:3});window.__XW.advance(0.4)"); frames(3)

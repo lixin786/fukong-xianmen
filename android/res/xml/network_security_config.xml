@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 浮空仙门 v6.9 网络安全配置
+     页面本身只从 https://appassets.androidplatform.net 载入（WebViewAssetLoader，不走网络）。
+     唯一的出站请求是玩家自行配置的大模型接口，由 AiHttp.urlCheck() 在发请求前把关：
+       公网地址只允许 https；http 仅限本机 / 10.x / 172.16-31.x / 192.168.x / .local（局域网自建模型）。
+     Network Security Config 只能按域名放行明文，无法表达「整个 192.168.0.0/16 网段」，
+     若在这里关闭明文，玩家在 192.168.1.23 之类地址上自建的 Ollama 等模型会全部失效，
+     因此基础配置保留明文，公网明文的拦截统一由 urlCheck 负责。只信任系统证书，不信任用户安装的 CA。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

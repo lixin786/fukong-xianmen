@@ -159,7 +159,7 @@ with sync_playwright() as p:
     st = G("(()=>{const S=window.__game.S;return {b:S.buildings.length,d:S.disciples.length,lvl:S.level,day:S.day,stone:Math.round(S.res.stone)}})()")
     ok('v1_migration_lossless', st['b'] == len(v1['buildings']) and st['d'] == len(v1['disciples']) and st['lvl'] == v1['level'] and st['day'] == v1['day'], f"{st} vs b={len(v1['buildings'])} d={len(v1['disciples'])} lvl={v1['level']} day={v1['day']}")
     title = G("document.getElementById('modal').style.display==='flex'?document.querySelector('#mbox h2').textContent:''")
-    ok('whats_new_for_existing_player', '6.5' in title, title)
+    ok('whats_new_for_existing_player', ('v' + G('window.__game.version')) in title, title)
     G("window.__game.back()")
     sv = json.loads(G("localStorage.getItem('xianxia-floating-sect-v1')"))
     ok('resaved_as_v4', sv.get('v') == 4 and G("!!localStorage.getItem('xianxia-floating-sect-v1.bak1')"), f"v={sv.get('v')}")

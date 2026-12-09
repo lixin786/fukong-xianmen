@@ -316,14 +316,14 @@ public class MainActivity extends Activity {
                 String key = vault.get();
                 if (key == null) { deliver(id, -5, "", "未设置 API Key"); return; }
                 String bound = vault.host(), host = AiHttp.hostOf(url);
-                if (!bound.isEmpty() && !bound.equals(host)) { deliver(id, -6, "", "API Key 绑定的是 " + bound + "，与当前地址 " + host + " 不一致，请在 AI 设置里重新保存"); return; }
+                if (!bound.isEmpty() && !KeyPolicy.maySend(bound, host)) { deliver(id, -6, "", "API Key 绑定的是 " + bound + "，与当前地址 " + host + " 不一致，请在 AI 设置里重新保存"); return; }
                 for (Map.Entry<String, String> e : h.entrySet()) e.setValue(e.getValue().replace("{{KEY}}", key));
             }
             http.post(id, url, h, body, timeoutMs, MainActivity.this::deliver);
         }
         @JavascriptInterface public void httpCancel(int id) { http.cancel(id); }
         @JavascriptInterface public String keySet(String key, String baseUrl) { return vault.set(key, AiHttp.hostOf(baseUrl)); }
-        @JavascriptInterface public void keyBind(String baseUrl) { vault.bindHost(AiHttp.hostOf(baseUrl)); }
+        @JavascriptInterface public boolean keyBind(String baseUrl) { return vault.bindHost(AiHttp.hostOf(baseUrl)); }
         @JavascriptInterface public String keyInfo() { return vault.info(); }
         @JavascriptInterface public void keyClear() { vault.clear(); }
         @JavascriptInterface public String urlCheck(String u) { String r = AiHttp.checkUrl(u); return r == null ? "" : r; }

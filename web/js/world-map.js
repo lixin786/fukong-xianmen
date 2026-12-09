@@ -10,6 +10,9 @@ function W(){return X.W()}
 
 /* ================= 弟子任务 ================= */
 var SPEED=70;// 地图单位 / 天
+/* v6.9 扩展钩子：world-ext.js 在大地图上绘制行军、围城、分舵与地标（build 一次 / sync 每帧数据同步 / anim 每帧动画） */
+X.mapHooks=X.mapHooks||{build:[],sync:[],anim:[]};
+X.mapHook=function(k,a,b,c){(X.mapHooks[k]||[]).forEach(function(f){try{f(a,b,c)}catch(e){console.warn('[地图扩展]',e&&e.message)}})};
 function regPos(r){var R=REG[r];return R.home?{x:9,z:7}:{x:R.x,z:R.z}}
 function oneWay(r){var p=regPos(r);return Math.max(0.35,Math.hypot(p.x,p.z)/SPEED)}
 X.oneWay=oneWay;
@@ -137,6 +140,7 @@ function buildMap(){if(built)return;built=true;
   var halo=new THREE.Mesh(new THREE.TorusGeometry(7.5,0.35,6,40),gold);halo.rotation.x=Math.PI/2;halo.position.y=0.5;sect.add(halo);sect.userData.halo=halo;
   sect.position.set(0,9,0);scene2.add(sect);
   var sl=txtSprite(['🏯 浮空仙门','点按回宗'],'#ffd86b',300,96);sl.position.set(0,24,0);scene2.add(sl);
+  X.mapHook('build',scene2);
   syncMap(true)}
 var labKey=[];
 function syncMap(force){if(!built)return;var w=W();
@@ -150,12 +154,14 @@ function syncMap(force){if(!built)return;var w=W();
       var ic=emoSprite(X.MKIND[m.k].ic,4.5);ic.position.y=7.2;tk.add(ic);scene2.add(tk);tokens[m.id]=tk;
       var pa=regPos(m.r);var lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,3,0),new THREE.Vector3(pa.x/2,8,pa.z/2),new THREE.Vector3(pa.x,3,pa.z)]);
       var ln=new THREE.Line(lg,new THREE.LineDashedMaterial({color:kc,dashSize:3,gapSize:2,transparent:true,opacity:0.8}));ln.computeLineDistances();scene2.add(ln);lines[m.id]=ln}});
-  Object.keys(tokens).forEach(function(id){if(!seen[id]){scene2.remove(tokens[id]);scene2.remove(lines[id]);delete tokens[id];delete lines[id]}})}
+  Object.keys(tokens).forEach(function(id){if(!seen[id]){scene2.remove(tokens[id]);scene2.remove(lines[id]);delete tokens[id];delete lines[id]}});
+  X.mapHook('sync',scene2,force)}
 X.syncMap=syncMap;
 function animMap(dt,time){var w=W();w.missions.forEach(function(m){var tk=tokens[m.id];if(!tk)return;var p=X.mPos(m);tk.position.set(p.x,p.y+Math.sin(time*3+m.id)*0.3,p.z);
     var a=regPos(m.r);tk.rotation.y=Math.atan2(m.ph==='back'?-a.x:a.x,m.ph==='back'?-a.z:a.z)});
   if(cloud)cloud.material.map.offset.x=(time*0.004)%1;if(sect){sect.position.y=9+Math.sin(time*0.9)*0.6;sect.userData.halo.rotation.z=time*0.4}
-  warS.forEach(function(s){if(s.visible)s.position.y=18+Math.sin(time*4)*0.5})}
+  warS.forEach(function(s){if(s.visible)s.position.y=18+Math.sin(time*4)*0.5});
+  X.mapHook('anim',dt,time)}
 function applyWC(dt){if(wc.goal){var k=1-Math.exp(-dt*5);wc.dist+=(wc.goal.dist-wc.dist)*k;wc.tx+=(wc.goal.tx-wc.tx)*k;wc.tz+=(wc.goal.tz-wc.tz)*k;if(Math.abs(wc.goal.dist-wc.dist)<0.3&&Math.abs(wc.goal.tx-wc.tx)<0.2&&Math.abs(wc.goal.tz-wc.tz)<0.2)wc.goal=null}
   wc.dist=clamp(wc.dist,55,440);wc.tx=clamp(wc.tx,-95,95);wc.tz=clamp(wc.tz,-90,100);var pt=clamp(0.82+(wc.dist-55)/385*0.36,0.8,1.18);
   cam2.position.set(wc.tx+wc.dist*Math.cos(pt)*Math.sin(wc.yaw),wc.dist*Math.sin(pt),wc.tz+wc.dist*Math.cos(pt)*Math.cos(wc.yaw));cam2.lookAt(wc.tx,0,wc.tz)}

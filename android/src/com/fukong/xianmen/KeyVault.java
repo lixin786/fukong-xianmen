@@ -62,9 +62,15 @@ final class KeyVault {
         }
     }
 
-    synchronized void bindHost(String host) {
-        memHost = host == null ? "" : host.toLowerCase();
+    /**
+     * Bind a newly selected host only before a key exists, or when it is the
+     * same host. A page must not be able to retarget an existing API key.
+     */
+    synchronized boolean bindHost(String host) {
+        if (!KeyPolicy.mayBind(get() != null, host(), host)) return false;
+        memHost = KeyPolicy.normHost(host);
         sp.edit().putString("h", memHost).apply();
+        return true;
     }
 
     synchronized String get() {

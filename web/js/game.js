@@ -4,7 +4,7 @@ var THREE=window.THREE;
 var T=2, SAVE_KEY='xianxia-floating-sect-v1';
 /* —— v6.3：宿主环境 / 版本 / 触感 —— */
 var HOST=window.AndroidHost||null;
-var APP_VER=(function(){try{return (HOST&&HOST.version&&HOST.version())||window.__APP_VER||'6.5.0'}catch(e){return '6.5.0'}})();
+var APP_VER=(function(){try{return (HOST&&HOST.version&&HOST.version())||window.__APP_VER||'6.9.0'}catch(e){return '6.9.0'}})();
 var SAVE_VER=4,WH=window.__WH=window.__WH||{},BAK_KEY=SAVE_KEY+'.bak1',BAK2_KEY=SAVE_KEY+'.bak2';
 var COARSE=(function(){try{return window.matchMedia('(pointer:coarse)').matches}catch(e){return false}})()||!!HOST;
 var VIB=(function(){try{return localStorage.getItem('xianxia-vib')!=='0'}catch(e){return true}})();
@@ -1046,9 +1046,11 @@ function buildDiscipleMesh(d){
   if(hairLong){var hl=add(g,GEO.box,M.hair,0,0.56,-0.07,0.1,0.26,0.03);hl.rotation.x=0.12}
   [-1,1].forEach(function(sg){var rb=add(g,GEO.box,rootc,sg*0.025,0.72,-0.07,0.014,0.14,0.004);rb.rotation.z=sg*0.25;rb.rotation.x=0.35});
   if(d.realm>=2){var sw=add(g,GEO.box,M.iron,0.02,0.45,-0.11,0.018,0.5,0.012);sw.rotation.z=0.55;add(g,GEO.box,M.gold,0.12,0.62,-0.11,0.06,0.016,0.02).rotation.z=0.55}
+  /* v6.9 真传弟子：披风与高冠，远看也能分辨 */
+  if((d.rank|0)>=3){var cp=add(g,GEO.box,robe,0,0.36,-0.1,0.17,0.4,0.012);cp.rotation.x=0.12;add(g,GEO.cylHi,M.gold,0,0.83,-0.02,0.028,0.07,0.028)}
   finishParts(g);
   g.children.forEach(function(c){if(c.material===MAT_PLAIN)c.material=MAT_CHAR});
-  if(d.realm>=3){var a=mk(g,GEO.tor,M.glow,0,0.05,0,0.3);a.rotation.x=Math.PI/2;a.castShadow=false}
+  g.userData.aura=null;if(d.realm>=3){var a=mk(g,GEO.tor,M.glow,0,0.05,0,0.3);a.rotation.x=Math.PI/2;a.castShadow=false;g.userData.aura=a}
 }
 
 /* —— 地表：平滑草坡替代方格 —— */
@@ -1081,13 +1083,26 @@ function makeBuilding(b){
   var d=B[b.type],g=new THREE.Group();
   g.userData.bid=b.id;beginParts();
   BM[b.type](g);
+  ornament(g,d,b);
   var w=d.s*T;
   for(var i=0;i<b.lvl;i++)add(g,GEO.sphLow,M.orb,-w/2+0.22+i*0.26,0.22,d.s===2?1.95:0.9,0.07);
-  finishParts(g);
+  finishParts(g);ornamentGlow(g,d,b);
   var t=tiles.get(tkey(b.x,b.z));var isl=ISLANDS[t.isl];
   g.position.set((b.x-isl.cx)*T+w/2,t.h,(b.z-isl.cz)*T+w/2);
   if(b.rot)g.rotation.y=b.rot*Math.PI/2;
   isl.group.add(g);b.mesh=g;return g}
+/* v6.9 等级装饰：2 级起脊兽与檐灯，3 级起幡旗，4 级起地面灵纹，5 级金顶宝珠。脊兽等仍走 beginParts/finishParts 合批，只有灵纹单独一次绘制 */
+var ORN_SKIP={tree:1,lamp:1,pillar:1,pond:1,field:1,mist:1,rain:1,snow:1,storm:1,growth:1,insight:1,ward:1};
+/* 合批前零件还在 PB 里，按零件位置与缩放估算外形边界（单位几何体 ±0.5） */
+function partsBounds(g){var bb=new THREE.Box3().setFromObject(g);if(PB)for(var k in PB)PB[k].forEach(function(o){var h=Math.max(o.sx,o.sy,o.sz)*0.5;
+  bb.expandByPoint(_pv.set(o.x-h,o.y-o.sy*0.5,o.z-h));bb.expandByPoint(_pv.set(o.x+h,o.y+o.sy*0.5,o.z+h))});return bb}
+function ornament(g,d,b){if(b.lvl<2||ORN_SKIP[b.type])return;var bb=partsBounds(g);if(bb.isEmpty())return;
+  var w=d.s*T,top=Math.max(0.3,bb.max.y),hx=Math.min(Math.abs(bb.max.x),w/2)*0.8,hz=Math.min(Math.abs(bb.max.z),w/2)*0.8;
+  [-1,1].forEach(function(s){add(g,GEO.box,M.gold,s*hx*0.7,top+0.03,0,0.05,0.08,0.05)});
+  [-1,1].forEach(function(s){add(g,GEO.sphLow,M.lampOn,s*hx,top*0.62,hz,0.05)});
+  if(b.lvl>=3)[-1,1].forEach(function(s){add(g,GEO.cyl,M.woodD,s*hx,(top+0.4)/2,-hz,0.015,top+0.4,0.015);add(g,GEO.box,M.roofRed,s*(hx+0.07),top*0.85,-hz,0.12,0.24,0.01)});
+  if(b.lvl>=5)add(g,GEO.sphLow,M.gold,0,top+0.14,0,0.07)}
+function ornamentGlow(g,d,b){if(b.lvl<4||ORN_SKIP[b.type])return;var r=mk(g,GEO.tor,M.glow,0,0.04,0,d.s*T*0.48);r.rotation.x=Math.PI/2;r.castShadow=false;r.receiveShadow=false}
 function removeBuildingMesh(b){if(b.mesh){b.mesh.parent.remove(b.mesh);b.mesh=null}}
 
 /* ================= 经营逻辑 ================= */
@@ -1195,6 +1210,16 @@ function pickFreeTile(isl){
   var ts=ISLANDS[isl].tiles,t=null;
   for(var k=0;k<8;k++){t=ts[(Math.random()*ts.length)|0];if(t.b===null)break}
   return t}
+/* v6.9 仓储上限（任务 0 的 200 日模拟：灵木/灵药、灵石、灵丹都会线性膨胀到数万）：
+   超过上限后建筑产出暂停，已有库存不扣除；事件、大比、分舵等奖励不受限制。升级宗门扩容。 */
+var CAPS={stone:function(){return 2000+2500*S.level},wood:function(){return 1000+1000*S.level},herb:function(){return 400+400*S.level},pill:function(){return 100+150*S.level}},capWarned={};
+function herbCap(){return CAPS.herb()}
+function resCap(k){return CAPS[k]?CAPS[k]():Infinity}
+/* v6.9 升级储备（200 日模拟发现：自动突破把灵丹吃光，宗门卡在 2 级无法攒够升 3 级的 10 枚灵丹）：
+   声望已够下一级时，突破只动用超出升级所需的灵丹 */
+function pillReserve(){var nx=SECT[S.level+1];return nx&&nx.cost&&nx.cost.pill&&S.rep>=nx.rep?nx.cost.pill:0}
+function capClamp(prev){for(var k in CAPS){var c=CAPS[k]();if(S.res[k]>c&&S.res[k]>prev[k]){S.res[k]=Math.max(prev[k],c);
+  if(!capWarned[k]){capWarned[k]=1;toast({stone:'灵石',wood:'灵木',herb:'灵药',pill:'灵丹'}[k]+'仓库已满（上限 '+fmt(c)+'），产出暂停。升级宗门可扩容')}}else if(S.res[k]<c*0.9)capWarned[k]=0}}
 function addDisciple(quiet){
   var d={realm:0,xp:0,job:'idle',isl:0,tx:0,tz:0,ty:0,wait:0,seed:Math.random()*10,mesh:null,secl:0,comp:0,bone:0,name:''};
   d.comp=Math.floor(d.seed*37)%31;d.bone=Math.floor(d.seed*53)%21;d.name=dname(d);
@@ -1231,7 +1256,10 @@ function updateDisciples(dt,time){
     var tx=(d.tx-isl.cx)*T,tz=(d.tz-isl.cz)*T,dx=tx-m.position.x,dz=tz-m.position.z,dist=Math.hypot(dx,dz);
     var fly=d.realm>=2,fy=fly?0.4+Math.sin(time*2+d.seed)*0.04:0;
     if(fly&&!d.sword){d.sword=new THREE.Mesh(GEO.box,M.sword);d.sword.scale.set(0.06,0.02,0.56);d.sword.position.y=0.03;d.sword.castShadow=false;m.add(d.sword)}
-    if(dist<0.06){m.position.y=d.ty+fy;d.wait-=dt;if(d.wait<=0){d.tx=0;d.tz=0}}
+    if(dist<0.06){m.position.y=d.ty+fy;d.wait-=dt;if(d.wait<=0){d.tx=0;d.tz=0}
+      /* v6.9 动作状态：修炼时静坐吐纳、缓缓转身；劳作时上下起伏 */
+      if(d.job==='cult'){m.position.y+=Math.sin(time*1.3+d.seed)*0.012-0.02;m.rotation.y+=dt*0.12}else if(d.job==='work')m.position.y+=Math.abs(Math.sin(time*5+d.seed))*0.03}
+    if(m.userData.aura)m.userData.aura.rotation.z+=dt*(d.job==='cult'?2.2:0.5);
     else{var sp=(fly?2.1:1.3)*dt,mv=Math.min(sp,dist);m.position.x+=dx/dist*mv;m.position.z+=dz/dist*mv;
       m.position.y=d.ty+(fly?fy:Math.abs(Math.sin(time*7+d.seed))*0.04);m.rotation.y=Math.atan2(dx,dz)}
   }}
@@ -1259,9 +1287,10 @@ function simTick(){
   var ratio=1;for(var u in use)if(use[u]>0)ratio=Math.min(ratio,S.res[u]/use[u]);
   if(S.ascended){for(var k3 in rate)rate[k3]*=1.5}
   var trr=trUse>0?Math.min(1,S.res.stone/trUse):0;
+  var _prev={stone:S.res.stone,wood:S.res.wood,herb:S.res.herb,pill:S.res.pill};
   S.res.wood=Math.max(0,S.res.wood+(rate.wood-use.wood*ratio+tr.wood*trr));
   S.res.stone=Math.max(0,S.res.stone+rate.stone-trUse*trr);S.res.qi+=rate.qi+tr.qi*trr;S.res.pill+=rate.pill*ratio+tr.pill*trr;var qc=qiCap();if(S.res.qi>qc)S.res.qi=qc;
-  S.res.herb=Math.max(0,S.res.herb+(rate.herb-use.herb*ratio));rate.herbNet=rate.herb-use.herb*ratio;
+  S.res.herb=Math.max(0,S.res.herb+(rate.herb-use.herb*ratio));capClamp(_prev);rate.herbNet=rate.herb-use.herb*ratio;
   rate.woodNet=rate.wood-use.wood*ratio+tr.wood*trr;rate.stoneNet=rate.stone-trUse*trr;
   S.rates=rate;S.eff=eff;S.need=need;S.slots=slots;S.ratio=ratio;
   var work=Math.min(n,need),cult=Math.min(n-work,slots);
@@ -1275,9 +1304,9 @@ function simTick(){
       d2.xp+=1*(1+boost)*(1+d2.comp/100)*XF.tideMul*SC.rankMul(d2);
       if(d2.xp>=XP_NEED[d2.realm]){
         var pn=PILL_NEED[d2.realm],qn=QI_NEED[d2.realm];
-        if(S.res.pill>=pn&&S.res.qi>=qn){
+        if(S.res.pill-pillReserve()>=pn&&S.res.qi>=qn){
           var pr=clamp(BREAK_P[d2.realm+1]+bb+d2.bone/100+(d2.nb||0)*0.1,0.05,0.98);
-          var ex=pr<0.9?Math.min(3,Math.max(0,Math.floor(S.res.pill-pn))):0;
+          var ex=pr<0.9?Math.min(3,Math.max(0,Math.floor(S.res.pill-pillReserve()-pn))):0;
           S.res.pill-=pn+ex;S.res.qi-=qn;pr=Math.min(0.98,pr+ex*0.08);
           if(Math.random()<pr){d2.nb=0;d2.realm++;d2.xp=0;S.rep+=REP_GAIN[d2.realm-1];S.stats.break++;paintDisciple(d2);XF.onBreak(d2,true);
             toast(d2.name+' 突破至'+REALMS[d2.realm]+'期！声望 +'+REP_GAIN[d2.realm-1]);refreshAll()}
@@ -2285,8 +2314,8 @@ function updTexts(dt){var r=canvas.getBoundingClientRect();for(var i=txts.length
   o.el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+(o.t<0.15?0.6+o.t*2.7:1)+')';o.el.style.opacity=o.t>1.1?(1.6-o.t)*2:1}}
 
 /* ---------- 音效（合成，无外部文件）---------- */
-var AC=null,master=null,X_snd=true;try{X_snd=localStorage.getItem('xianxia-snd')!=='0'}catch(e){}
-function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=0.5;master.connect(AC.destination)}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+var AC=null,master=null,X_snd=true,VOL=0.5;try{var _v=parseFloat(localStorage.getItem('fk-vol'));if(_v>=0&&_v<=1)VOL=_v}catch(e){}try{X_snd=localStorage.getItem('xianxia-snd')!=='0'}catch(e){}
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=VOL;master.connect(AC.destination)}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume();return AC}
 function tone(f,t0,dur,type,vol,f2){var a=ac();if(!a||!X_snd)return;var o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,a.currentTime+t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+t0+dur);
   g.gain.setValueAtTime(0.0001,a.currentTime+t0);g.gain.exponentialRampToValueAtTime(vol||0.2,a.currentTime+t0+0.012);g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+t0+dur);o.connect(g);g.connect(master);o.start(a.currentTime+t0);o.stop(a.currentTime+t0+dur+0.05)}
 function noise(t0,dur,vol,lp){var a=ac();if(!a||!X_snd)return;var n=a.sampleRate*dur,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
@@ -2305,6 +2334,7 @@ var bgmT=2;function bgm(dt){if(!X_snd||!AC)return;bgmT-=dt;if(bgmT>0)return;bgmT
   var a=AC,o=a.createOscillator(),g=a.createGain(),f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=1800;o.type='triangle';o.frequency.value=n;g.gain.setValueAtTime(0.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(0.05*(1-X.night*0.4),a.currentTime+0.01);g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+2.2);o.connect(f);f.connect(g);g.connect(master);o.start();o.stop(a.currentTime+2.3)}
 window.addEventListener('pointerdown',function(){ac()},{once:false,passive:true});
 X.suspend=function(on){try{if(AC){if(on)AC.suspend();else if(X_snd)AC.resume()}}catch(e){}};
+X.setVol=function(v){VOL=Math.max(0,Math.min(1,+v||0));try{localStorage.setItem('fk-vol',String(VOL))}catch(e){}if(master)master.gain.value=VOL};X.getVol=function(){return VOL};X.sndOn=function(){return X_snd};
 X.toggleSnd=function(){X_snd=!X_snd;try{localStorage.setItem('xianxia-snd',X_snd?'1':'0')}catch(e){}if(X_snd)ac();toast(X_snd?'🔊 音效已开启':'🔇 音效已关闭');return X_snd};
 
 /* ---------- 环境：萤火 / 天灯 / 极光 ---------- */
@@ -2908,7 +2938,7 @@ function onboard(){
   modal('🏯 欢迎来到浮空仙门',h,[{label:'开始修行',primary:true,fn:function(){}}],true);
   try{localStorage.setItem(ONB_KEY,'1');localStorage.setItem('xianxia-seen-v24','1')}catch(e){}}
 function whatsNew(){
-  var h='<p><b>🤖 云端天道 · 第二期</b></p><p>• 菜单 →「🤖 AI 天道设置」：填入你自己的大模型 API（DeepSeek、通义千问、Kimi、智谱 GLM、硅基流动或任何 OpenAI 兼容服务），点「测试连接」即可启用。Key 只存在本机，不进存档。</p><p>• 天道推演：每隔若干天把九州大势交给模型推演，降下大事与天机谶语；可选「太上无情 / 劫数天道 / 慈悲天道」三种性格。</p><p>• NPC 对话：与各派掌门、传功长老、行商、本宗弟子当面交谈；他们记得你，谈判、劝降、收徒、讨价还价都能谈出结果（每日有上限，话术刷不了数值）。</p><p>• 史官：把《九州编年史》撰成篇章，随时翻阅。</p><p>• 不填 API、断网或模型出错时，自动退回离线规则版，游戏照常运行。</p><p style="opacity:.75;font-size:12px">旧存档已自动升级到 v4，宗门与九州进度不变。</p>';
+  var h='<p><b>🏯 v6.9 · 九州霸业</b></p><p>• 菜单新增「九州霸业」分组：占领领地、开设分舵、迫敌称臣；大地图上可看到行军、围城、分舵与各州地标。</p><p>• 每三十日一届宗门大比与天骄榜；五层秘境远征（力战 / 智取 / 绕行 / 撤退）；弟子有了性格、出身、师承与羁绊。</p><p>• 贵客来访与多幕天道剧本；成就与图鉴、3 个存档位、离线收益（最多 8 小时）、设置（字体、色弱配色、音量、难度）与错误日志。</p><p>• AI 天道新增 Anthropic、Gemini、Ollama 本地，支持费用估算与省钱模式。建筑 2 级起有脊兽檐灯，4 级起有灵纹。灵药有了仓储上限。</p>'+'<p><b>🤖 云端天道 · 第二期</b></p><p>• 菜单 →「🤖 AI 天道设置」：填入你自己的大模型 API（DeepSeek、通义千问、Kimi、智谱 GLM、硅基流动或任何 OpenAI 兼容服务），点「测试连接」即可启用。Key 只存在本机，不进存档。</p><p>• 天道推演：每隔若干天把九州大势交给模型推演，降下大事与天机谶语；可选「太上无情 / 劫数天道 / 慈悲天道」三种性格。</p><p>• NPC 对话：与各派掌门、传功长老、行商、本宗弟子当面交谈；他们记得你，谈判、劝降、收徒、讨价还价都能谈出结果（每日有上限，话术刷不了数值）。</p><p>• 史官：把《九州编年史》撰成篇章，随时翻阅。</p><p>• 不填 API、断网或模型出错时，自动退回离线规则版，游戏照常运行。</p><p style="opacity:.75;font-size:12px">旧存档已自动升级到 v4，宗门与九州进度不变。</p>';
   modal('✨ 已更新到 v'+APP_VER,h,[{label:'去设置 AI',fn:function(){setTimeout(function(){try{window.__AIUI.openSettings()}catch(e){}},30)}},{label:'知道了',primary:true,fn:function(){}}],true)}
 /* —— 存档导出 / 导入 —— */
 var EXP_PREFIX='FKXM1:';
@@ -2988,7 +3018,7 @@ buildIslands();buildWaterfall();
 /* 旧版 file:// 存档（同签名覆盖安装时由外壳读出）：本源还没有存档才导入，原样写回各键 */
 (function(){try{if(!HOST||!HOST.legacySave)return;var js=HOST.legacySave();if(!js)return;var o=JSON.parse(js);if(!o||!o[SAVE_KEY])return;
   if(localStorage.getItem(SAVE_KEY))return;for(var k in o)if(k.indexOf('xianxia-')===0&&typeof o[k]==='string')localStorage.setItem(k,o[k]);loadNote='已从旧版本迁移存档'}catch(e){}})();
-var loaded=loadData();
+var loaded=loadData();var OFFLINE_FROM=loaded&&+loaded.savedAt||0;
 if(loaded){try{applyData(loaded)}catch(err){try{localStorage.setItem(SAVE_KEY+'.broken-'+Date.now(),JSON.stringify(loaded))}catch(e){}
   if(S){S.buildings.slice().forEach(function(b){removeBuildingMesh(b)});S.disciples.forEach(function(d){if(d.mesh&&d.mesh.parent)d.mesh.parent.remove(d.mesh)});tiles.forEach(function(t){t.b=null;setDeco(t,true)})}
   S=null;loaded=null;loadNote='存档读取出错，原数据已另存，已开新局（可在「存档迁移」导入备份）'}}
@@ -3000,7 +3030,7 @@ else{var seenV=null;try{seenV=localStorage.getItem('xianxia-ver')}catch(e){}if(s
 try{localStorage.setItem('xianxia-ver',APP_VER);localStorage.setItem(ONB_KEY,'1')}catch(e){}
 if(loadNote)setTimeout(function(){toast(loadNote,{now:true,dur:5000})},800);
 if(loaded&&loaded.migratedFrom)save(true);
-window.__game={zoomTo:function(d){distGoal=d;camGoal=null},WH:WH,paint:paintDisciple,dname:dname,modal:modal,closeModal:closeModal,stageText:stageText,fmt:fmt,hap:hap,setSpeed:setSpeed,isOpen:isOpen,get APP_VER(){return APP_VER},layout:layout,back:back,pause:setPaused,version:APP_VER,saveIO:saveIO,onboard:onboard,get QL(){return QL},setQuality:setQuality,toast:toast,get view(){return viewMode},setView:setView,stopCam:function(){camGoal=null;camVel.x=camVel.z=camVel.yaw=camVel.pitch=0},XP_NEED:XP_NEED,REALMS:REALMS,refresh:refreshAll,randomEvent:randomEvent,sim:simTick,get distGoal(){return distGoal},get focus(){return focus},get follow(){return followD},get S(){return S},B:B,ISLANDS:ISLANDS,tiles:tiles,cam:cam,place:place,tap:tap,pick:pick,simTick:simTick,select:select,setTool:setTool,
+window.__game={get offlineFrom(){return OFFLINE_FROM},herbCap:herbCap,resCap:resCap,addDisciple:addDisciple,zoomTo:function(d){distGoal=d;camGoal=null},WH:WH,paint:paintDisciple,dname:dname,modal:modal,closeModal:closeModal,stageText:stageText,fmt:fmt,hap:hap,setSpeed:setSpeed,isOpen:isOpen,get APP_VER(){return APP_VER},layout:layout,back:back,pause:setPaused,version:APP_VER,saveIO:saveIO,onboard:onboard,get QL(){return QL},setQuality:setQuality,toast:toast,get view(){return viewMode},setView:setView,stopCam:function(){camGoal=null;camVel.x=camVel.z=camVel.yaw=camVel.pitch=0},XP_NEED:XP_NEED,REALMS:REALMS,refresh:refreshAll,randomEvent:randomEvent,sim:simTick,get distGoal(){return distGoal},get focus(){return focus},get follow(){return followD},get S(){return S},B:B,ISLANDS:ISLANDS,tiles:tiles,cam:cam,place:place,tap:tap,pick:pick,simTick:simTick,select:select,setTool:setTool,
   levelUp:levelUp,addDisciple:addDisciple,newUI:newUI,setWx:setWx,expUI:expUI,prayUI:prayUI,achUI:achUI,spawnOrb:spawnOrb,collectOrb:collectOrb,checkAch:checkAch,save:function(){save(true)},select:function(id){select(id)},demolish:demolish,upgrade:upgrade,capOf:capOf,renderer:renderer,scene:scene,camera:camera};
 XF.setPost(QL===2);(function(){var el=$('bQ');if(el)el.textContent='画质：'+QL_NAME[QL]})();SC.init();window.__XF=XF;window.__SC=SC;SC._t={place:place,select:select,selectD:selectD,save:save,applyData:applyData,loadData:loadData,setLevel:function(l){S.level=l},own:function(){S.owned=[true,true,true,true,true];ISLANDS.forEach(paintLabel);refreshAll()},cam:cam};window.__DF=DF;
 requestAnimationFrame(frame);
