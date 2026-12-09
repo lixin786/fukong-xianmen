@@ -122,7 +122,8 @@ with sync_playwright() as p:
     G("window.__XW.ui.market('n')"); frames(1); shot('w6_market')
     sm = G("window.__XW.summary()")
     ok('summary_json', sm['schema'] == 'fukong.world.summary/1' and len(sm['factions']) == 8 and len(sm['regions']) == 9 and len(json.dumps(sm, ensure_ascii=False)) < 12000, f"{len(json.dumps(sm, ensure_ascii=False))} chars")
-    ok('provider_interface', G("window.__XW.Providers.rules.available() && !window.__XW.Providers.llm.available() && Object.keys(window.__XW.schema()).length>=20"))
+    # 第二期：llm provider 始终注册为可用，未配置/失败时由其内部退回规则版
+    ok('provider_interface', G("window.__XW.Providers.rules.available() && window.__XW.Providers.llm.available()===true && typeof window.__XW.Providers.llm.decide==='function' && Object.keys(window.__XW.schema()).length>=20"))
 
     # 7 back() 覆盖新面板
     G("window.__XW.ui.factions('n')"); G("window.__XW.ui.fac(3)")

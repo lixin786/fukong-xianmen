@@ -72,10 +72,10 @@ with sync_playwright() as p:
           relP0:w.fac[0].rel.P,karma:w.karma,ten:w.tension,own4:w.regions[4].own,allyP:w.treaties.filter(t=>t.t==='ally'&&(t.a==='P'||t.b==='P')).length,warsP:w.wars.filter(x=>x.a==='P'||x.b==='P').length,evq:w.evq.length,d:w.d};
           const t0=performance.now();const pr=window.__AI.runTiandao(true);const busy=Object.values(window.__AI.busy).join();const r=await pr;
           return {r,snap,busy,ms:performance.now()-t0,after:{stone:g.S.res.stone,dis:g.S.disciples.length,rel02:w.fac[0].rel[2],pow1:w.fac[1].pow,pow2:w.fac[2].pow,relP0:w.fac[0].rel.P,karma:w.karma,ten:w.tension,
-            own4:w.regions[4].own,allyP:w.treaties.filter(t=>t.t==='ally'&&(t.a==='P'||t.b==='P')).length,warsP:w.wars.filter(x=>x.a==='P'||x.b==='P').length,evq:w.evq.length,d:w.d},rep:w.ai.reports.slice(-1)[0],chron:w.chron.slice(-3).map(c=>c.t)}})()""")
+            own4:w.regions[4].own,allyP:w.treaties.filter(t=>t.t==='ally'&&(t.a==='P'||t.b==='P')).length,warsP:w.wars.filter(x=>x.a==='P'||x.b==='P').length,evq:w.evq.length,d:w.d},rep:w.ai.reports.slice(-1)[0],chron:w.chron.slice(-12).map(c=>c.t)}})()""")
     r = td('mock-ok'); L = mlog()
     ok('tiandao_llm_applied', r['rep']['src'] == 'llm' and len(r['rep']['acts']) == 4 and '血煞教与天剑宗好感-12' in r['rep']['acts'] and r['after']['rel02'] < r['snap']['rel02'] and any('天机' in c for c in r['chron']) and '天道推演中' in r['busy'],
-       {'acts': r['rep']['acts'], 'busy': r['busy']})
+       {'acts': r['rep']['acts'], 'busy': r['busy'], 'rel02': [r['snap']['rel02'], r['after']['rel02']], 'omenInChron': any('天机' in c for c in r['chron'])})
     sysm = L[-1]['body']['messages'][0]['content'] if L else ''
     ok('tiandao_prompt_whitelist_and_persona', '#task=tiandao' in sysm and 'faction.declare_war' in sysm and 'disciple.expel' not in sysm and '太上无情' in sysm, len(sysm))
     usr = L[-1]['body']['messages'][1]['content'] if L else ''

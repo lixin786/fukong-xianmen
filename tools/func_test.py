@@ -70,10 +70,15 @@ with sync_playwright() as p:
             if h and h['b'] is None and h['isl'] == 0:
                 spot = (x, y); break
         if spot: break
-    pg.touchscreen.tap(*spot); pg.wait_for_timeout(400)
+    pg.touchscreen.tap(*spot)
+    # 用条件等待代替固定 400ms：负载高时（并行跑两套浏览器）预览栏出现会晚于 400ms
+    try: pg.wait_for_function("getComputedStyle(document.getElementById('pbar')).display==='flex'", timeout=5000)
+    except Exception: pass
     ok('preview_bar_shown', G("getComputedStyle(document.getElementById('pbar')).display") == 'flex')
     shot('p2_preview')
-    G("document.getElementById('pOK').click()"); pg.wait_for_timeout(400)
+    G("document.getElementById('pOK').click()")
+    try: pg.wait_for_function("!!document.querySelector('#toast .tact')", timeout=5000)
+    except Exception: pass
     n1 = G("window.__game.S.buildings.length")
     has_undo = G("!!document.querySelector('#toast .tact')")
     ok('placed_with_undo_toast', n1 == n0 + 1 and has_undo, f'{n0}->{n1} undo={has_undo}')
