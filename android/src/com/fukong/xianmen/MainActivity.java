@@ -305,21 +305,30 @@ public class MainActivity extends Activity {
         /* ---------- v6.5 云端 AI ---------- */
         /** 异步 POST；完成后回调 window.__aiNative(id, status, body, err)。headers 里的 {{KEY}} 由原生层替换为已保存的 Key。 */
         @JavascriptInterface public void httpPost(int id, String url, String headersJson, String body, int timeoutMs) {
+            Map<String, String> h = prepHeaders(id, url, headersJson);
+            if (h != null) http.post(id, url, h, body, timeoutMs, MainActivity.this::deliver);
+        }
+        /** v6.9.6 流式：每段回调 window.__aiChunk(id, text)，结束仍回调 __aiNative；httpCancel 可随时中断 */
+        @JavascriptInterface public void httpStream(int id, String url, String headersJson, String body, int timeoutMs) {
+            Map<String, String> h = prepHeaders(id, url, headersJson);
+            if (h != null) http.postStream(id, url, h, body, timeoutMs, MainActivity.this::deliverChunk, MainActivity.this::deliver);
+        }
+        private Map<String, String> prepHeaders(int id, String url, String headersJson) {
             Map<String, String> h = new HashMap<>();
             boolean needKey = false;
             try {
                 JSONObject o = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
                 Iterator<String> it = o.keys();
                 while (it.hasNext()) { String k = it.next(); String v = o.optString(k, ""); if (v.contains("{{KEY}}")) needKey = true; h.put(k, v); }
-            } catch (Exception e) { deliver(id, -1, "", "请求头格式错误"); return; }
+            } catch (Exception e) { deliver(id, -1, "", "请求头格式错误"); return null; }
             if (needKey) {
                 String key = vault.get();
-                if (key == null) { deliver(id, -5, "", "未设置 API Key"); return; }
+                if (key == null) { deliver(id, -5, "", "未设置 API Key"); return null; }
                 String bound = vault.host(), host = AiHttp.hostOf(url);
-                if (!bound.isEmpty() && !KeyPolicy.maySend(bound, host)) { deliver(id, -6, "", "API Key 绑定的是 " + bound + "，与当前地址 " + host + " 不一致，请在 AI 设置里重新保存"); return; }
+                if (!bound.isEmpty() && !KeyPolicy.maySend(bound, host)) { deliver(id, -6, "", "API Key 绑定的是 " + bound + "，与当前地址 " + host + " 不一致，请在 AI 设置里重新保存"); return null; }
                 for (Map.Entry<String, String> e : h.entrySet()) e.setValue(e.getValue().replace("{{KEY}}", key));
             }
-            http.post(id, url, h, body, timeoutMs, MainActivity.this::deliver);
+            return h;
         }
         @JavascriptInterface public void httpCancel(int id) { http.cancel(id); }
         @JavascriptInterface public String keySet(String key, String baseUrl) { return vault.set(key, AiHttp.hostOf(baseUrl)); }
@@ -327,6 +336,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String keyInfo() { return vault.info(); }
         @JavascriptInterface public void keyClear() { vault.clear(); }
         @JavascriptInterface public String urlCheck(String u) { String r = AiHttp.checkUrl(u); return r == null ? "" : r; }
+    }
+
+    void deliverChunk(int id, String text) {
+        final String js = "window.__aiChunk&&window.__aiChunk(" + id + "," + AiHttp.jsQuote(text) + ")";
+        ui.post(() -> { if (web != null) web.evaluateJavascript(js, null); });
     }
 
     void deliver(int id, int status, String body, String err) {

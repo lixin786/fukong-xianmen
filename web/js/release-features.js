@@ -161,7 +161,7 @@ var CONSENT_HTML='<p class="rfn" id="rfCline">🔐 本游戏离线可玩、不�
 document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('[data-rfpriv]');if(a){e.preventDefault();e.stopPropagation();privacy()}},true);
 function consentCheck(){var c=load(CONSENT_KEY,null);if(c&&c.v>=CONSENT_VER)return;function done(){store(CONSENT_KEY,{v:CONSENT_VER,t:Date.now()})}
   (function wait(n){var mb=document.querySelector('#mbox .mbody');if(G().isOpen('modal')&&mb){if(!$('rfCline'))mb.insertAdjacentHTML('beforeend',CONSENT_HTML);done();return}
-    if(n<10){setTimeout(function(){wait(n+1)},500);return}
+    if(n<10||document.body.classList.contains('aiopen')){setTimeout(function(){wait(n+1)},n<10?500:2000);return} /* AI 对话开着时不弹底部横幅，免得挡住发送键（真模型实测发现） */
     var d=document.createElement('div');d.id='rfConsent';d.innerHTML=CONSENT_HTML+'<button class="btn primary" id="rfCok">知道了</button>';document.body.appendChild(d);$('rfCok').onclick=function(){done();d.remove()}})(0)}
 
 /* ================= 菜单挂载 ================= */

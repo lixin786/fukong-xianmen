@@ -38,6 +38,23 @@ public class AiHttpTest {
             h.post(900 + k, base, hd, "{\"model\":\"mock-ok\",\"messages\":[]}", 8000, (i, st, b, e) -> { sts[kk] = st; l2.countDown(); }); }
         l2.await(20, TimeUnit.SECONDS);
         ok("native_two_parallel", sts[0] == 200 && sts[1] == 200, sts[0] + "," + sts[1]);
+        // v6.9.6 流式：分段回调、拼起来等于全文；中途取消后不再回调、状态 -3
+        {
+            CountDownLatch l3 = new CountDownLatch(1); StringBuilder got = new StringBuilder(); int[] n = {0}; R r3 = new R(); long t3 = System.currentTimeMillis();
+            Map<String, String> hd = new HashMap<>(); hd.put("Authorization", "Bearer sk-x");
+            h.postStream(7001, base, hd, "{\"model\":\"mock-ok\",\"stream\":true,\"messages\":[{\"role\":\"system\",\"content\":\"#task=npc\"},{\"role\":\"user\",\"content\":\"宗主说：「拜会」\"}]}", 10000,
+                    (i, t) -> { synchronized (got) { got.append(t); n[0]++; } },
+                    (i, st, b, e) -> { r3.st = st; r3.body = b; r3.err = e; r3.ms = System.currentTimeMillis() - t3; l3.countDown(); });
+            l3.await(20, TimeUnit.SECONDS);
+            ok("native_stream_chunks", r3.st == 200 && n[0] >= 2 && got.toString().equals(r3.body) && r3.body.contains("data: [DONE]") && r3.body.contains("chat.completion.chunk"), r3.st + " chunks=" + n[0] + " len=" + r3.body.length());
+            CountDownLatch l4 = new CountDownLatch(1); int[] after = {0}; boolean[] stop = {false}; R r4 = new R(); long t4 = System.currentTimeMillis();
+            h.postStream(7002, base, hd, "{\"model\":\"mock-slowstream\",\"stream\":true,\"messages\":[{\"role\":\"system\",\"content\":\"#task=npc\"},{\"role\":\"user\",\"content\":\"宗主说：「拜会」\"}]}", 20000,
+                    (i, t) -> { if (stop[0]) after[0]++; },
+                    (i, st, b, e) -> { r4.st = st; r4.err = e; r4.ms = System.currentTimeMillis() - t4; l4.countDown(); });
+            Thread.sleep(700); stop[0] = true; h.cancel(7002);
+            l4.await(10, TimeUnit.SECONDS); Thread.sleep(400);
+            ok("native_stream_cancel", r4.st == -3 && after[0] == 0 && r4.ms < 2500, r4.st + " " + r4.ms + "ms chunksAfterCancel=" + after[0]);
+        }
         System.out.println("JSQUOTE " + AiHttp.jsQuote("a\"b\\c\nd\u2028e</script>\u0001中文"));
         h.shutdown();
         System.out.println("SUMMARY " + pass + " / " + (pass + fail));

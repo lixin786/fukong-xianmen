@@ -27,6 +27,8 @@ import java.util.concurrent.TimeUnit;
  */
 public final class AiHttp {
     public interface Done { void done(int id, int status, String body, String err); }
+    /** v6.9.6 流式：每读到一段文字回调一次（UTF-8 按字符解码，不会截断多字节字） */
+    public interface Chunk { void chunk(int id, String text); }
 
     static final int MAX_BODY = 512 * 1024;
     private final ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -68,7 +70,17 @@ public final class AiHttp {
     }
 
     public void post(final int id, final String url, final Map<String, String> headers, final String body,
-                     int timeoutMs, final Done cb) {
+                     int timeoutMs, final Done cb) { post(id, url, headers, body, timeoutMs, null, cb); }
+
+    /**
+     * 流式 POST：2xx 响应按段回调 onChunk（可在任意时刻 cancel(id) 中断，之后不再回调 chunk），结束时 cb 收到全文；
+     * 错误状态（≥400）不分段，整段交给 cb。整体超时与 post 相同。
+     */
+    public void postStream(final int id, final String url, final Map<String, String> headers, final String body,
+                           int timeoutMs, final Chunk onChunk, final Done cb) { post(id, url, headers, body, timeoutMs, onChunk, cb); }
+
+    private void post(final int id, final String url, final Map<String, String> headers, final String body,
+                     int timeoutMs, final Chunk onChunk, final Done cb) {
         final String bad = checkUrl(url);
         if (bad != null) { cb.done(id, -4, "", bad); return; }
         final int to = Math.max(3000, Math.min(timeoutMs, 120000));
@@ -88,7 +100,7 @@ public final class AiHttp {
                 c.setDoOutput(true);
                 c.setUseCaches(false);
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                c.setRequestProperty("Accept", "application/json");
+                c.setRequestProperty("Accept", onChunk != null ? "text/event-stream, application/json" : "application/json");
                 if (headers != null) for (Map.Entry<String, String> e : headers.entrySet()) {
                     String k = e.getKey();
                     if (k == null || k.isEmpty() || k.indexOf('\n') >= 0 || k.indexOf('\r') >= 0) continue;
@@ -100,7 +112,7 @@ public final class AiHttp {
                 try (OutputStream os = c.getOutputStream()) { os.write(b); }
                 status = c.getResponseCode();
                 InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
-                out = in == null ? "" : read(in);
+                out = in == null ? "" : (onChunk != null && status < 300 ? readStream(id, in, onChunk) : read(in));
             } catch (SocketTimeoutException e) {
                 status = -2; err = "请求超时";
             } catch (IOException e) {
@@ -140,6 +152,21 @@ public final class AiHttp {
                 bo.write(buf, 0, n);
             }
             return new String(bo.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private String readStream(int id, InputStream in, Chunk onChunk) throws IOException {
+        try (java.io.Reader r = new java.io.InputStreamReader(in, StandardCharsets.UTF_8)) {
+            StringBuilder all = new StringBuilder();
+            char[] buf = new char[2048];
+            int n;
+            while ((n = r.read(buf)) > 0) {
+                if (cancelled.contains(id) || timedOut.contains(id)) throw new IOException("中断");
+                all.append(buf, 0, n);
+                if (all.length() > MAX_BODY) throw new IOException("响应过大");
+                onChunk.chunk(id, new String(buf, 0, n));
+            }
+            return all.toString();
         }
     }
 

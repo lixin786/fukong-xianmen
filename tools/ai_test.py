@@ -164,8 +164,8 @@ with sync_playwright() as p:
     # 记忆：写入后进入下一次的 system prompt
     G("window.__AI.setCfg({model:'mock-ok'})"); mclear()
     G("(async()=>{await window.__AI.say('f6','久闻贵派大名，今日特来拜会')})()"); pg.wait_for_timeout(500)
-    G("(async()=>{await window.__AI.say('f6','再叙')})()"); pg.wait_for_timeout(500); L = mlog()
-    ok('npc_memory_in_next_prompt', len(L) >= 2 and '你记得' in L[-1]['body']['messages'][0]['content'] and '宗主来访' in L[-1]['body']['messages'][0]['content'], L[-1]['body']['messages'][0]['content'][-160:] if L else '')
+    G("(async()=>{await window.__AI.say('f6','上回说久闻贵派大名，可还记得？')})()"); pg.wait_for_timeout(500); L = mlog()
+    ok('npc_memory_in_next_prompt', len(L) >= 2 and '你记得' in L[-1]['body']['messages'][0]['content'] and '久闻贵派大名' in L[-1]['body']['messages'][0]['content'].split('你记得')[1], L[-1]['body']['messages'][0]['content'][-160:] if L else '')
     # 网络失败 → 离线回复
     G("window.__AI.setCfg({model:'mock-500'})"); r = G("window.__AI.say('elder','近来宗门如何？')")
     ok('npc_failure_falls_back_offline', r['offline'] and r['reply'] and r.get('err') and '500' in r['err'], r['reply'])
@@ -190,9 +190,9 @@ with sync_playwright() as p:
       const sv=JSON.parse(localStorage.getItem('xianxia-floating-sect-v1'));return {inCode:raw.includes(%s),inXianxia:ls.includes(%s),v:sv.v,ai:!!(sv.world&&sv.world.ai),npc:Object.keys(sv.world.ai.npc).length,an:sv.world.ai.annals.length,rep:sv.world.ai.reports.length}})()""" % (json.dumps(KEY), json.dumps(KEY)))
     ok('key_not_in_export_or_save', not r['inCode'] and not r['inXianxia'], r)
     ok('save_v4_has_ai_data', r['v'] == 4 and r['ai'] and r['npc'] >= 5 and r['an'] >= 1 and r['rep'] >= 5, r)
-    before = G("({npc:JSON.stringify(window.__XW.W.ai.npc.f0.mem),an:window.__XW.W.ai.annals.length,persona:window.__XW.W.ai.persona})")
+    before = G("({npc:JSON.stringify(window.__XW.W.ai.npc.f0.arc),an:window.__XW.W.ai.annals.length,persona:window.__XW.W.ai.persona})")
     G("window.__game.save()"); pg.reload(); pg.wait_for_function('window.__ready && window.__XW && window.__XW.W && window.__AI'); pg.wait_for_timeout(500)
-    after = G("({npc:JSON.stringify(window.__XW.W.ai.npc.f0&&window.__XW.W.ai.npc.f0.mem),an:window.__XW.W.ai.annals.length,persona:window.__XW.W.ai.persona,ready:window.__AI.ready()})")
+    after = G("({npc:JSON.stringify(window.__XW.W.ai.npc.f0&&window.__XW.W.ai.npc.f0.arc),an:window.__XW.W.ai.annals.length,persona:window.__XW.W.ai.persona,ready:window.__AI.ready()})")
     ok('ai_data_persists_reload', before['npc'] == after['npc'] and before['an'] == after['an'] and after['ready'], after)
     G("window.__game.back();window.__game.back()")
     shot = f'{out}/t_end.png'; pg.screenshot(path=shot)

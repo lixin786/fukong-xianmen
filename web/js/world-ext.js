@@ -139,80 +139,144 @@ EVENTS.x_tourney={k:'zhong',t:'🏆 九州宗门大比',sys:true,w:function(){re
     {l:'闭门不出（声望 -10）',f:function(){ensure().tour.open=false;return [['player.res',{res:'rep',amt:-10}]]}}]}}};
 function tourneyDaily(){var x=ensure();if(day()>=x.tour.next&&!x.tour.open){x.tour.open=true;x.tour.next=day()+30;X.queueEvent('x_tourney',{})}}
 
-/* ================= NPC 来访（记入 NPC 记忆，云端对话时可被想起） ================= */
+/* ================= NPC 来访（v6.9.6：求援 / 挑衅 / 求亲 / 交易 / 拜会五种诉求；启用云端 AI 时可当面对话处理） ================= */
+var VKIND={aid:{n:'求援',ic:'📯'},provoke:{n:'挑衅',ic:'😠'},marry:{n:'求亲',ic:'💞'},trade:{n:'交易',ic:'📦'},greet:{n:'拜会',ic:'🏛️'}};
+X.VKIND=VKIND;
 function visitText(f){var log=ensure().visit.log[f]||[];return log.length?'（上次来访：'+log[log.length-1]+'）':''}
 function visitMem(f,t){var x=ensure(),a=x.visit.log[f]=x.visit.log[f]||[];a.push(day()+'日'+t);if(a.length>4)a.splice(0,a.length-4);
   try{window.__AI&&window.__AI.remember&&window.__AI.remember('f'+f,'第'+day()+'日来访：'+t)}catch(e){}}
+function visitFoe(f){var ws=W().wars.filter(function(w){return (w.a===f||w.b===f)&&w.a!=='P'&&w.b!=='P'});return ws.length?(ws[0].a===f?ws[0].b:ws[0].a):null}
+/* 诉求类型由局势决定：好感差 → 挑衅；与他派交战且关系尚可 → 求援；交情深未结盟 → 求亲；商贾或中立 → 交易；其余拜会 */
+function visitKind(f){var rel=X.rel(f,'P'),al=X.treaty('ally',f,'P'),foe=visitFoe(f);
+  if(rel<=-25)return 'provoke';if(foe!==null&&rel>=10)return 'aid';if(rel>=50&&!al)return 'marry';if(FAC[f].camp==='shang'||(rel<30&&rnd()<0.5))return 'trade';return 'greet'}
+X.visitKind=visitKind;
+function visitTalk(f,k,e){return {l:'💬 当面交谈（云端 AI）',f:function(){visitMem(f,'与宗主当面议'+VKIND[k].n+'之事');try{var A=window.__AI;A.visitStart('f'+f,{k:k,e:e});setTimeout(function(){window.__AIUI&&window.__AIUI.talk('f'+f)},60)}catch(er){}return []},res:function(){return '请'+FAC[f].leader+'入殿详谈'}}}
 EVENTS.x_visit={k:'zhong',t:'🏛️ 贵客来访',sys:true,w:function(){return 0},
   b:function(d){var f=d.f,F=FAC[f],rel=X.rel(f,'P'),al=X.treaty('ally',f,'P'),war=X.warOf('P',f);var ch=[];
-    if(rel<=-25&&!war)ch.push({l:'献上 300 灵石平息怒气（好感 +15）',need:{stone:300},f:function(){visitMem(f,'收下赔礼');return [['player.res',{res:'stone',amt:-300}],['faction.relation',{a:f,b:'P',delta:15}]]}},
-      {l:'严词拒绝（好感 -10，天道张力 +10）',f:function(){visitMem(f,'被严词拒绝');return [['faction.relation',{a:f,b:'P',delta:-10}],['world.tension',{delta:10}]]}});
+    var k=d.k&&VKIND[d.k]?d.k:(rel<=-25?'provoke':'greet');d.k=k;if(k==='aid'&&d.e==null){var fe=visitFoe(f);if(fe===null)k=d.k='greet';else d.e=fe}
+    if(k==='provoke'){ch.push({l:'献上 300 灵石平息怒气（好感 +15）',need:{stone:300},f:function(){visitMem(f,'收下赔礼');return [['player.res',{res:'stone',amt:-300}],['faction.relation',{a:f,b:'P',delta:15}]]}},
+      {l:'严词拒绝（好感 -10，天道张力 +10）',f:function(){visitMem(f,'被严词拒绝');return [['faction.relation',{a:f,b:'P',delta:-10}],['world.tension',{delta:10}]]}})}
+    else if(k==='aid'){var E=FAC[d.e];ch.push({l:'出兵相助：向'+E.name+'宣战（好感 +15）',f:function(){visitMem(f,'宗主答应出兵讨伐'+E.name);return [['faction.declare_war',{a:'P',b:d.e}],['faction.relation',{a:f,b:'P',delta:15}]]}},
+      {l:'送去军资（-250 灵石，好感 +8，对方实力 +4%）',need:{stone:250},f:function(){visitMem(f,'收到军资援助');return [['player.res',{res:'stone',amt:-250}],['faction.relation',{a:f,b:'P',delta:8}],['faction.power',{f:f,pct:0.04}]]}})}
+    else if(k==='marry'){ch.push({l:'应允联姻（结为同盟，好感 +10）',f:function(){visitMem(f,'两派约为秦晋之好');var ds=S().disciples.filter(function(q){return !q.away});if(ds.length)addHist(ds[ds.length-1],'奉宗主之命与'+F.name+'联姻');return [['faction.ally',{a:'P',b:f}],['faction.relation',{a:f,b:'P',delta:10}]]}},
+      {l:'婉言谢绝（好感 -5）',f:function(){visitMem(f,'求亲被婉拒');return [['faction.relation',{a:f,b:'P',delta:-5}]]}})}
+    else if(k==='trade'){var of=X.contractOffer(f);d.of=d.of||of;ch.push({l:'签订供货契约（每 '+d.of.every+' 日交 '+X.GOODS[d.of.good].n+'×'+d.of.qty+' → '+d.of.pay+' 灵石）',f:function(){visitMem(f,'与宗主签下供货契约');X.signContract(d.of);return []}},
+      {l:'高价收购本宗灵药（-40 灵药，+'+Math.round(X.price(4,'herb')*40*1.3)+' 灵石）',need:{herb:40},f:function(){visitMem(f,'从本宗收走一批灵药');return [['player.res',{res:'herb',amt:-40}],['player.res',{res:'stone',amt:Math.round(X.price(4,'herb')*40*1.3)}],['faction.relation',{a:f,b:'P',delta:3}]]}})}
     else{ch.push({l:'设宴款待（-150 灵石，好感 +12）',need:{stone:150},f:function(){visitMem(f,'受到盛情款待');return [['player.res',{res:'stone',amt:-150}],['faction.relation',{a:f,b:'P',delta:12}]]}},
       {l:'论道切磋（2 名弟子修为精进，好感 +4）',f:function(){visitMem(f,'与本宗弟子论道');return [['disciple.xp',{n:2,pct:0.15}],['faction.relation',{a:f,b:'P',delta:4}]]}});
       if(rel>=45&&!al&&!war)ch.push({l:'缔结盟约',f:function(){visitMem(f,'歃血为盟');return [['faction.ally',{a:'P',b:f}]]}})}
+    var A=window.__AI;if(A&&A.can&&A.can('npc'))ch.push(visitTalk(f,k,d.e));
     ch.push({l:'闭门谢客（好感 -6）',f:function(){visitMem(f,'吃了闭门羹');return [['faction.relation',{a:f,b:'P',delta:-6}]]}});
-    var mood=rel<=-25?'面色不善，带着一队'+(F.camp==='mo'?'魔修':'护卫')+'兴师问罪而来':rel>=45?'携礼而来，言辞亲厚':'亲临山门，似有所图';
+    var mood={provoke:'面色不善，带着一队'+(F.camp==='mo'?'魔修':'护卫')+'兴师问罪而来',aid:'风尘仆仆，为与'+(d.e!=null?FAC[d.e].name:'强敌')+'之战前来求援',marry:'携厚礼而来，欲与浮空仙门结为秦晋之好',
+      trade:'带着账房先生前来，想谈一笔买卖',greet:rel>=45?'携礼而来，言辞亲厚':'亲临山门，似有所图'}[k];
     return {txt:F.title+F.leader+'（'+F.name+'，好感 '+rel+'）'+mood+'。'+visitText(f),data:d,ch:ch}}};
-function visitDaily(){var x=ensure();if(day()<x.visit.next||W().evq.length>=3)return;x.visit.next=day()+ri(9,15);x.visit.n++;
-  var c=W().fac.map(function(f,i){return i}).filter(function(i){return W().fac[i].alive&&!X.warOf('P',i)});if(!c.length)return;X.queueEvent('x_visit',{f:pickOne(c)})}
+function visitDaily(force,kind,fid){var x=ensure();if(!force&&(day()<x.visit.next||W().evq.length>=3))return;x.visit.next=day()+ri(9,15);x.visit.n++;
+  var c=W().fac.map(function(f,i){return i}).filter(function(i){return W().fac[i].alive&&!X.warOf('P',i)});if(!c.length)return;var f=fid!=null&&c.indexOf(fid)>=0?fid:pickOne(c);
+  var k=kind&&VKIND[kind]?kind:visitKind(f),d={f:f,k:k};if(k==='aid'){d.e=visitFoe(f);if(d.e===null)d.k='greet'}X.queueEvent('x_visit',d)}
 
-/* ================= 天道剧本（多幕长线，离线规则可完整走通；云端天道只添一句谶语） ================= */
+/* ================= 天道剧本（模板库：结构与奖惩由规则定义；云端天道可以选模板、换主角势力 / 地点、改写各幕文案，参数先经 scriptPropose 校验） =================
+   文案里的 {F}{V}{R} 与动作参数里的 '$F'/'$V'/'$R' 在开幕时替换为本次的主角势力、对手势力与地点。 */
 function powCheck(diff,bonus){var pp=X.playerPower()*(1+(bonus||0)),c=chance(pp,diff);return {ok:rnd()<c,ch:c}}
 var SCRIPTS={
- blood:{n:'血煞魔劫',stages:[
-  {t:'🩸 血月当空',txt:'梁州上空血月三夜不落，血煞教各地分坛齐齐闭门，似在酝酿大事。',ch:[
-    {l:'联络正道诸派共御（天剑宗、玄女宫好感 +8）',fl:'ally',a:[['faction.relation',{a:0,b:'P',delta:8}],['faction.relation',{a:1,b:'P',delta:8}]]},
+ blood:{n:'血煞魔劫',roles:{F:{camp:['mo'],d:2},V:{camp:['zheng'],d:0},R:{d:3}},stages:[
+  {t:'🩸 血月当空',txt:'{R}上空血月三夜不落，{F}各地分坛齐齐闭门，似在酝酿大事。',ch:[
+    {l:'联络{V}共御（{V}好感 +12）',fl:'ally',a:[['faction.relation',{a:'$V',b:'P',delta:12}]]},
     {l:'暗中备战（-200 灵石，守御 +10，20 日）',fl:'prep',need:{stone:200},a:[['player.res',{res:'stone',amt:-200}],['player.buff',{k:'def',amt:10,days:20}]]},
     {l:'静观其变',fl:'wait',a:[]}]},
-  {t:'🔥 魔劫爆发',txt:'血煞教倾巢而出，血河大阵笼罩梁州，正道告急。',pre:[['faction.power',{f:2,pct:0.2}],['faction.declare_war',{a:2,b:0}]],ch:[
-    {l:'出兵援助天剑宗（向血煞教宣战）',fl:'fight',a:[['faction.declare_war',{a:'P',b:2}],['faction.relation',{a:0,b:'P',delta:12}]]},
+  {t:'🔥 魔劫爆发',txt:'{F}倾巢而出，血河大阵笼罩{R}，{V}告急。',pre:[['faction.power',{f:'$F',pct:0.2}],['faction.declare_war',{a:'$F',b:'$V'}]],ch:[
+    {l:'出兵援助{V}（向{F}宣战）',fl:'fight',a:[['faction.declare_war',{a:'P',b:'$F'}],['faction.relation',{a:'$V',b:'P',delta:12}]]},
     {l:'庇护逃难百姓（-80 灵药，善缘）',fl:'mercy',need:{herb:80},a:[['player.res',{res:'herb',amt:-80}],['player.karma',{delta:10}]]},
     {l:'趁乱扩张声势（声望 +40，恶业）',fl:'greed',a:[['player.res',{res:'rep',amt:40}],['player.karma',{delta:-8}]]}]},
-  {t:'⚡ 血河决战',txt:'血无涯亲率血衣卫，与九州正道决战于梁州血河。',final:true,diff:function(){return W().fac[2].pow*0.4},bonus:function(f){return (f.ally?0.15:0)+(f.prep?0.15:0)+(f.fight?0.2:0)},
-   win:[['player.res',{res:'rep',amt:300}],['faction.power',{f:2,pct:-0.25}],['player.karma',{delta:6}]],lose:[['player.res',{res:'stone',amt:-400}],['disciple.injure',{n:2,days:3}]],
-   wt:'血河大阵崩碎，魔劫平息，浮空仙门名动九州',lt:'正道惨胜，浮空仙门元气受损'}]},
- star:{n:'天外陨星',stages:[
-  {t:'☄️ 星落兖州',txt:'一颗赤红陨星坠入兖州荒原，星火三月不熄，传闻内藏上古星核。',ch:[
+  {t:'⚡ 血河决战',txt:'{F}首领亲率精锐，与{V}决战于{R}。',final:true,diff:function(c){return W().fac[c.F].pow*0.4},bonus:function(f){return (f.ally?0.15:0)+(f.prep?0.15:0)+(f.fight?0.2:0)},
+   win:[['player.res',{res:'rep',amt:300}],['faction.power',{f:'$F',pct:-0.25}],['player.karma',{delta:6}]],lose:[['player.res',{res:'stone',amt:-400}],['disciple.injure',{n:2,days:3}]],
+   wt:'血河大阵崩碎，魔劫平息，浮空仙门名动九州',lt:'{V}惨胜，浮空仙门元气受损'}]},
+ star:{n:'天外陨星',roles:{F:{d:7},V:{d:3},R:{d:8}},stages:[
+  {t:'☄️ 星落{R}',txt:'一颗赤红陨星坠入{R}荒原，星火三月不熄，传闻内藏上古星核。',ch:[
     {l:'派弟子抢先勘察（2 名弟子修为精进）',fl:'scout',a:[['disciple.xp',{n:2,pct:0.12}]]},
     {l:'向万宝商会买下消息（-250 灵石）',fl:'buy',need:{stone:250},a:[['player.res',{res:'stone',amt:-250}],['faction.relation',{a:6,b:'P',delta:6}]]},
     {l:'不予理会',fl:'skip',a:[]}]},
-  {t:'⚔️ 群雄争宝',txt:'各派高手云集陨坑，散修联盟与青丘狐族已大打出手。',pre:[['region.prosperity',{r:8,delta:-8}],['faction.relation',{a:7,b:3,delta:-15}]],ch:[
-    {l:'调停双方，共分星砂（善缘，散修 +8）',fl:'peace',a:[['player.karma',{delta:6}],['faction.relation',{a:7,b:'P',delta:8}]]},
+  {t:'⚔️ 群雄争宝',txt:'各派高手云集陨坑，{F}与{V}已大打出手。',pre:[['region.prosperity',{r:'$R',delta:-8}],['faction.relation',{a:'$F',b:'$V',delta:-15}]],ch:[
+    {l:'调停双方，共分星砂（善缘，{F} +8）',fl:'peace',a:[['player.karma',{delta:6}],['faction.relation',{a:'$F',b:'P',delta:8}]]},
     {l:'坐收渔利（声望 +30）',fl:'opp',a:[['player.res',{res:'rep',amt:30}]]}]},
   {t:'🌟 星核认主',txt:'陨坑深处星核苏醒，择有缘者而栖。',final:true,diff:function(){return 60+S().level*15},bonus:function(f){return (f.scout?0.2:0)+(f.buy?0.15:0)+(f.peace?0.1:0)},
    win:[['player.buff',{k:'cult',amt:6,days:0}],['player.res',{res:'qi',amt:400}]],lose:[['player.res',{res:'qi',amt:150}]],
    wt:'星核认主浮空仙门，全宗修炼永久 +6%',lt:'星核遁入虚空，仅余星砂若干'}]},
- dynasty:{n:'大周国运',stages:[
-  {t:'👑 天子病危',txt:'周天子姬昊卧病不起，太子年幼，宗室与权臣暗流涌动。',ch:[
-    {l:'赠丹续命（-6 灵丹，大周 +15）',fl:'heal',need:{pill:6},a:[['player.res',{res:'pill',amt:-6}],['faction.relation',{a:5,b:'P',delta:15}]]},
+ dynasty:{n:'大周国运',roles:{F:{camp:['fan'],d:5},V:{camp:['shang','san'],d:6},R:{d:1}},stages:[
+  {t:'👑 天子病危',txt:'{F}之主卧病不起，太子年幼，宗室与权臣暗流涌动。',ch:[
+    {l:'赠丹续命（-6 灵丹，{F} +15）',fl:'heal',need:{pill:6},a:[['player.res',{res:'pill',amt:-6}],['faction.relation',{a:'$F',b:'P',delta:15}]]},
     {l:'结交权臣（+200 灵石，恶业）',fl:'minister',a:[['player.res',{res:'stone',amt:200}],['player.karma',{delta:-6}]]},
     {l:'修士不问凡尘',fl:'none',a:[]}]},
-  {t:'🗡️ 诸侯争立',txt:'天子驾崩，诸侯拥兵争立，冀州战火将起。',pre:[['region.prosperity',{r:1,delta:-12}],['region.price_shock',{r:1,good:'*',mul:1.4,days:8}]],ch:[
-    {l:'扶持太子（大周 +12，商会 -6）',fl:'prince',a:[['faction.relation',{a:5,b:'P',delta:12}],['faction.relation',{a:6,b:'P',delta:-6}]]},
-    {l:'支持商会拥立的宗室（商会 +12，大周 -8）',fl:'merchant',a:[['faction.relation',{a:6,b:'P',delta:12}],['faction.relation',{a:5,b:'P',delta:-8}]]}]},
-  {t:'🏯 新君登基',txt:'冀州尘埃落定，新君论功行赏。',final:true,diff:function(){return 40},bonus:function(f){return (f.heal?0.2:0)+(f.prince?0.2:0)+(f.merchant?0.1:0)},
-   win:[['faction.tribute',{from:5,to:'P',amt:80,days:30}],['player.res',{res:'rep',amt:120}]],lose:[['faction.relation',{a:5,b:'P',delta:-10}]],
-   wt:'新君感念扶立之功，大周向浮空仙门岁贡灵石',lt:'新君猜忌修士，大周与本宗疏远'}]}};
+  {t:'🗡️ 诸侯争立',txt:'天子驾崩，诸侯拥兵争立，{R}战火将起。',pre:[['region.prosperity',{r:'$R',delta:-12}],['region.price_shock',{r:'$R',good:'*',mul:1.4,days:8}]],ch:[
+    {l:'扶持太子（{F} +12，{V} -6）',fl:'prince',a:[['faction.relation',{a:'$F',b:'P',delta:12}],['faction.relation',{a:'$V',b:'P',delta:-6}]]},
+    {l:'支持{V}拥立的宗室（{V} +12，{F} -8）',fl:'merchant',a:[['faction.relation',{a:'$V',b:'P',delta:12}],['faction.relation',{a:'$F',b:'P',delta:-8}]]}]},
+  {t:'🏯 新君登基',txt:'{R}尘埃落定，新君论功行赏。',final:true,diff:function(){return 40},bonus:function(f){return (f.heal?0.2:0)+(f.prince?0.2:0)+(f.merchant?0.1:0)},
+   win:[['faction.tribute',{from:'$F',to:'P',amt:80,days:30}],['player.res',{res:'rep',amt:120}]],lose:[['faction.relation',{a:'$F',b:'P',delta:-10}]],
+   wt:'新君感念扶立之功，{F}向浮空仙门岁贡灵石',lt:'新君猜忌修士，{F}与本宗疏远'}]},
+ plague:{n:'瘟神过境',roles:{F:{camp:['zheng','fan','san','shang'],d:1},V:{d:7},R:{d:7}},stages:[
+  {t:'🦠 疫起{R}',txt:'{R}突发瘟疫，村落十室九空，{F}的医修已束手无策。',pre:[['region.disaster',{r:'$R',kind:'plague'}]],ch:[
+    {l:'送去灵药（-60 灵药，善缘，{F} +6）',fl:'med',need:{herb:60},a:[['player.res',{res:'herb',amt:-60}],['player.karma',{delta:6}],['faction.relation',{a:'$F',b:'P',delta:6}]]},
+    {l:'封锁山门（守御 +5，10 日）',fl:'seal',a:[['player.buff',{k:'def',amt:5,days:10}]]},
+    {l:'静观其变',fl:'wait',a:[]}]},
+  {t:'☠️ 疫势蔓延',txt:'瘟气顺着商路蔓延，{V}也开始有人病倒。',ch:[
+    {l:'派弟子随{F}医修救治（1 名弟子负伤，善缘）',fl:'help',a:[['disciple.injure',{n:1,days:2}],['player.karma',{delta:8}]]},
+    {l:'高价售药（+300 灵石，恶业）',fl:'profit',a:[['player.res',{res:'stone',amt:300}],['player.karma',{delta:-8}]]}]},
+  {t:'👹 瘟神现形',txt:'疫源处瘟神现出法身，唯有大修士方能将其驱散。',final:true,diff:function(){return 50+S().level*10},bonus:function(f){return (f.med?0.2:0)+(f.help?0.2:0)+(f.seal?0.1:0)},
+   win:[['player.res',{res:'rep',amt:150}],['player.karma',{delta:6}],['region.prosperity',{r:'$R',delta:10}]],lose:[['disciple.injure',{n:2,days:3}]],
+   wt:'瘟神伏诛，{R}百姓为浮空仙门立生祠',lt:'瘟神遁去，{R}元气大伤'}]},
+ beast:{n:'万妖朝宗',roles:{F:{camp:['yao'],d:4},V:{camp:['zheng','fan','san','shang'],d:1},R:{d:7}},stages:[
+  {t:'🌕 妖星临世',txt:'妖星现于南天，{F}群妖躁动，似要朝拜新主。',ch:[
+    {l:'加固护山大阵（-200 灵气，守御 +12，20 日）',fl:'guard',need:{qi:200},a:[['player.res',{res:'qi',amt:-200}],['player.buff',{k:'def',amt:12,days:20}]]},
+    {l:'遣使安抚{F}（-150 灵石，{F} +10）',fl:'calm',need:{stone:150},a:[['player.res',{res:'stone',amt:-150}],['faction.relation',{a:'$F',b:'P',delta:10}]]},
+    {l:'静观其变',fl:'wait',a:[]}]},
+  {t:'🐺 兽潮南下',txt:'{F}驱万兽南下，{R}首当其冲，{V}遣使求援。',pre:[['faction.power',{f:'$F',pct:0.15}],['region.disaster',{r:'$R',kind:'beast'}]],ch:[
+    {l:'驰援{R}（-100 灵药，善缘，{V} +8）',fl:'aid',need:{herb:100},a:[['player.res',{res:'herb',amt:-100}],['player.karma',{delta:6}],['faction.relation',{a:'$V',b:'P',delta:8}]]},
+    {l:'趁机收服妖兽（声望 +30）',fl:'tame',a:[['player.res',{res:'rep',amt:30}]]}]},
+  {t:'🐲 妖皇亲征',txt:'{F}之主亲临阵前，万妖齐啸。',final:true,diff:function(c){return W().fac[c.F].pow*0.4},bonus:function(f){return (f.guard?0.2:0)+(f.calm?0.15:0)+(f.aid?0.15:0)},
+   win:[['player.res',{res:'rep',amt:250}],['faction.power',{f:'$F',pct:-0.2}]],lose:[['player.res',{res:'stone',amt:-350}],['disciple.injure',{n:2,days:3}]],
+   wt:'妖皇败走，浮空仙门威震南疆',lt:'兽潮退去，浮空仙门损失惨重'}]}};
 X.SCRIPTS=SCRIPTS;
+function scCast(id){var x=ensure(),R=SCRIPTS[id].roles,c=x.sc.cast&&x.sc.id===id?x.sc.cast:null;return {F:c?c.F:R.F.d,V:c?c.V:R.V.d,R:c?c.R:R.R.d}}
+function fillT(s,c){return String(s||'').replace(/\{F\}/g,FAC[c.F].name).replace(/\{V\}/g,FAC[c.V].name).replace(/\{R\}/g,REG[c.R].name)}
+function fillA(list,c){return (list||[]).map(function(a){var p={};for(var k in a[1]){var v=a[1][k];p[k]=v==='$F'?c.F:v==='$V'?c.V:v==='$R'?c.R:v}return [a[0],p]})}
+function stTxt(id,i,c){var x=ensure(),t=x.sc.id===id&&x.sc.txt&&x.sc.txt[i];return t?t:fillT(SCRIPTS[id].stages[i].txt,c)}
 EVENTS.x_script={k:'zhong',t:'📜 天道剧本',sys:true,w:function(){return 0},
-  b:function(d){var sc=SCRIPTS[d.id],st=sc&&sc.stages[d.stage];if(!st)return {txt:'天机已散。',data:d,ch:[{l:'知道了',a:[]}]};var x=ensure();
-    if(st.final){var c=powCheck(st.diff(),st.bonus(x.sc.flags));return {txt:'【'+sc.n+'·终章】'+st.txt,data:d,ch:[
-      {l:'倾全宗之力（胜算约 '+Math.round(c.ch*100)+'%）',f:function(){scriptEnd(d.id,c.ok);return c.ok?st.win:st.lose},res:function(){return c.ok?st.wt:st.lt}},
+  b:function(d){var sc=SCRIPTS[d.id],st=sc&&sc.stages[d.stage];if(!st)return {txt:'天机已散。',data:d,ch:[{l:'知道了',a:[]}]};var x=ensure(),c=scCast(d.id);
+    if(st.final){var cc=powCheck(st.diff(c),st.bonus(x.sc.flags));return {txt:'【'+sc.n+'·终章】'+stTxt(d.id,d.stage,c),data:d,ch:[
+      {l:'倾全宗之力（胜算约 '+Math.round(cc.ch*100)+'%）',f:function(){scriptEnd(d.id,cc.ok);return fillA(cc.ok?st.win:st.lose,c)},res:function(){return fillT(cc.ok?st.wt:st.lt,c)}},
       {l:'避其锋芒（不战，剧本落幕）',f:function(){scriptEnd(d.id,false);return []},res:function(){return '浮空仙门置身事外'}}]}}
-    return {txt:'【'+sc.n+'·第 '+(d.stage+1)+' 幕】'+st.txt,data:d,ch:st.ch.map(function(o){return {l:o.l,need:o.need||null,f:function(){x.sc.flags[o.fl]=1;scriptNext();return o.a}}})}}};
+    return {txt:'【'+sc.n+'·第 '+(d.stage+1)+' 幕】'+stTxt(d.id,d.stage,c),data:d,ch:st.ch.map(function(o){return {l:fillT(o.l,c),need:o.need||null,f:function(){x.sc.flags[o.fl]=1;scriptNext();return fillA(o.a,c)}}})}}};
 function scriptNext(){var x=ensure();x.sc.stage++;x.sc.next=day()+ri(18,28)}
-function scriptEnd(id,win){var x=ensure();x.sc.done.push(id);x.sc.id='';x.sc.stage=0;x.sc.flags={};x.sc.next=day()+ri(35,50);if(win)x.ach['sc_'+id]=day();
+function scriptEnd(id,win){var x=ensure(),c=scCast(id);x.sc.done.push(id);x.sc.id='';x.sc.stage=0;x.sc.flags={};x.sc.cast=null;x.sc.txt=null;x.sc.src='';x.sc.next=day()+ri(35,50);if(win)x.ach['sc_'+id]=day();
   X.chron('📜 天道剧本「'+SCRIPTS[id].n+'」落幕'+(win?'，浮空仙门得偿所愿':'')+'。','tiandao')}
+function scriptStart(id,cast,txt,src){var x=ensure();x.sc.id=id;x.sc.stage=0;x.sc.flags={};x.sc.cast=cast;x.sc.txt=txt||null;x.sc.src=src||'rules';
+  X.chron('📜 天机示警：「'+SCRIPTS[id].n+'」将起'+(src==='llm'?'（'+FAC[cast.F].name+'为主角）':'')+'。','tiandao')}
 function scriptDaily(){var x=ensure();if(day()<x.sc.next||W().evq.some(function(e){return e.id==='x_script'}))return;
   if(!x.sc.id){var left=Object.keys(SCRIPTS).filter(function(k){return x.sc.done.indexOf(k)<0});if(!left.length){x.sc.done=[];left=Object.keys(SCRIPTS)}
-    x.sc.id=pickOne(left);x.sc.stage=0;x.sc.flags={};X.chron('📜 天机示警：「'+SCRIPTS[x.sc.id].n+'」将起。','tiandao')}
-  var sc=SCRIPTS[x.sc.id];if(!sc){x.sc.id='';return}var st=sc.stages[x.sc.stage];if(!st){scriptEnd(x.sc.id,false);return}
-  if(st.pre)X.runActs(st.pre,'rules');x.sc.next=day()+999;/* 等玩家做出选择后再排下一幕 */
-  X.queueEvent('x_script',{id:x.sc.id,stage:x.sc.stage});scriptOmen(sc.n,st.t)}
+    var id=pickOne(left);scriptStart(id,scCast(id),null,'rules')}
+  var sc=SCRIPTS[x.sc.id];if(!sc){x.sc.id='';return}var st=sc.stages[x.sc.stage];if(!st){scriptEnd(x.sc.id,false);return}var c=scCast(x.sc.id);
+  if(st.pre)X.runActs(fillA(st.pre,c),'rules');x.sc.next=day()+999;/* 等玩家做出选择后再排下一幕 */
+  X.queueEvent('x_script',{id:x.sc.id,stage:x.sc.stage});scriptOmen(sc.n,fillT(st.t,c))}
+/* 云端天道的剧本提案：只接受模板编号、角色与地点、各幕改写文案；结构、胜算与奖惩一律由模板决定。任一参数越界则整份提案拒绝 */
+var SC_TXT_MAX=60;
+function roleOk(rule,f){return typeof f==='number'&&f===Math.floor(f)&&!!FAC[f]&&W().fac[f].alive&&(!rule.camp||rule.camp.indexOf(FAC[f].camp)>=0)}
+function scriptPropose(p,src){var x=ensure();if(!p||typeof p!=='object'||Array.isArray(p))return {err:'剧本提案格式无效'};
+  if(x.sc.id)return {err:'已有剧本「'+SCRIPTS[x.sc.id].n+'」在演，不接受新剧本'};
+  var id=String(p.id||'');if(!SCRIPTS.hasOwnProperty(id))return {err:'剧本模板不存在：'+id.slice(0,20)};var T=SCRIPTS[id],R=T.roles;
+  var c={F:p.F!=null?p.F:R.F.d,V:p.V!=null?p.V:R.V.d,R:p.R!=null?p.R:R.R.d};
+  if(!roleOk(R.F,c.F))return {err:'主角势力不合模板：'+String(p.F).slice(0,10)};if(!roleOk(R.V,c.V)||c.V===c.F)return {err:'对手势力不合模板：'+String(p.V).slice(0,10)};
+  if(typeof c.R!=='number'||c.R!==Math.floor(c.R)||c.R<0||c.R>8||REG[c.R].home)return {err:'剧本地点无效（不能是本宗所在）'};
+  var txt=null;if(p.txt!=null){if(!Array.isArray(p.txt)||p.txt.length>T.stages.length)return {err:'改写文案条数不对'};
+    var A=window.__AI;for(var i=0;i<p.txt.length;i++){var s=p.txt[i];if(s==null||s==='')continue;if(typeof s!=='string')return {err:'改写文案必须是文字'};
+      if(s.length>SC_TXT_MAX)return {err:'第 '+(i+1)+' 幕文案超过 '+SC_TXT_MAX+' 字'};if(/[\[\]{}<>]/.test(s)||(A&&A.isInjection&&A.isInjection(s)))return {err:'第 '+(i+1)+' 幕文案夹带格式或指令'}}
+    txt=p.txt.map(function(s){return typeof s==='string'&&s.trim()?s.trim():null})}
+  scriptStart(id,c,txt,src||'llm');x.sc.next=Math.min(x.sc.next,day()+1);return {ok:true,txt:'天道择定剧本「'+T.n+'」：'+FAC[c.F].name+'为主角，'+FAC[c.V].name+'为对手，起于'+REG[c.R].name}}
+/* 给云端天道看的模板库（只读说明） */
+function scriptCatalog(){return Object.keys(SCRIPTS).map(function(k){var R=SCRIPTS[k].roles,cp=function(r){return r.camp?r.camp.map(function(c){return X.CAMP[c]}).join('/'):'任意'};
+  return k+'「'+SCRIPTS[k].n+'」'+SCRIPTS[k].stages.length+'幕，F='+cp(R.F)+'（默认'+R.F.d+'），V='+cp(R.V)+'（默认'+R.V.d+'），R 默认'+R.R.d}).join('\n')}
 /* 云端天道（若已启用）为剧本添一句谶语：只写编年史，经 chronicle.write 白名单（≤60 字、去尖括号） */
 function scriptOmen(n,t){var A=window.__AI;if(!A||!A.can||!A.can('td'))return;
   A.chat([{role:'system',content:'#task=omen\n你是修仙游戏的天道史官。为剧情幕「'+n+'·'+t.replace(/^\S+\s/,'')+'」写一句不超过24字的半文半白谶语。只输出谶语本身，不要解释、引号或格式。'},{role:'user',content:'写谶语'}],{maxTokens:60,temp:0.9})
-    .then(function(r){var s=String(r.text||'').replace(/[\r\n"“”]/g,'').trim().slice(0,30);if(s&&!(A.isInjection&&A.isInjection(s)))X.act('chronicle.write',{text:'天机：'+s},'llm')},function(){})}
+    .then(function(r){var s=String(r.text||'').replace(/[\r\n"“”]/g,'').trim().slice(0,30);if(s&&!/[\[\]{}<>]/.test(s)&&!(A.isInjection&&A.isInjection(s)))X.act('chronicle.write',{text:'天机：'+s},'llm')},function(){})}
 
 /* ================= 多层秘境远征（回合制：每层一次遭遇，力战 / 智取 / 绕行 / 撤退） ================= */
 var ENC={beast:{n:'妖兽巢穴',ic:'🐺',fight:1,wit:-0.05,loot:{herb:14,stone:40}},array:{n:'上古阵法',ic:'🔯',fight:0.9,wit:0.15,loot:{qi:60,stone:30}},
@@ -376,8 +440,8 @@ X.EXT={ensure:ensure,regionInfo:regionInfo,regions:function(){return REG.map(fun
   setProtect:function(on){ensure().protect=!!on},setHard:function(on){ensure().hard=!!on},
   profile:profileView,achList:achList,
   tour:function(){var x=ensure();return {next:x.tour.next,n:x.tour.n,rank:x.tour.rank.slice(),champ:x.tour.champ,last:x.tour.last,open:x.tour.open}},
-  tourNow:function(){ensure().tour.next=day();tourneyDaily()},visitNow:function(){ensure().visit.next=day();visitDaily()},scriptNow:function(){ensure().sc.next=day();scriptDaily()},
-  script:function(){var x=ensure();return {id:x.sc.id,name:x.sc.id?SCRIPTS[x.sc.id].n:'',stage:x.sc.stage,next:x.sc.next,done:x.sc.done.slice()}},
+  tourNow:function(){ensure().tour.next=day();tourneyDaily()},visitNow:function(k,f){ensure().visit.next=day();visitDaily(true,k,f)},scriptPropose:scriptPropose,scriptCatalog:scriptCatalog,scriptIdle:function(){return !ensure().sc.id},scriptNow:function(){ensure().sc.next=day();scriptDaily()},
+  script:function(){var x=ensure();return {id:x.sc.id,name:x.sc.id?SCRIPTS[x.sc.id].n:'',stage:x.sc.stage,next:x.sc.next,done:x.sc.done.slice(),cast:x.sc.id?scCast(x.sc.id):null,txt:x.sc.txt||null,src:x.sc.src||''}},
   expStart:expStart,expState:expState,expChoose:expChoose,expRetreat:function(){return expReturn(false)},
   seen:function(){return Object.assign({},ensure().seen)},_p:{profile:profile,addHist:addHist,dKey:dKey,dBySeed:dBySeed,pScore:pScore,dPow:dPow,BOND:BOND,chance:chance,homeOf:homeOf},daily:function(){ensure().lastDay=-1;X.worldTick()},map:MAP,BR_COST:BR_COST,SIEGE_COST:SIEGE_COST};
 })();

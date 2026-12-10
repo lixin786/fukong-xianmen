@@ -61,7 +61,7 @@ with sync_playwright() as p:
     r = evq_resolve('x_tourney', 0)
     t = G("window.__XWI.EXT.tour()")
     ok('tournament', r.get('ok') and len(t['rank']) > 0 and t['n'] == 1 and not t['open'] and t['next'] > G("window.__XWI.day()"), {'r': r, 'n': t['n'], 'rank': len(t['rank'])})
-    G("window.__XWI.W().evq.length=0;window.__XWI.EXT.visitNow()")
+    G("window.__XWI.W().evq.length=0;window.__XWI.EXT.visitNow('greet')")
     has = G("window.__XWI.W().evq.some(e=>e.id==='x_visit')")
     r = evq_resolve('x_visit', 1)
     mem = G("(()=>{const x=window.__XWI.EXT.ensure();return Object.keys(x.visit.log).length})()")

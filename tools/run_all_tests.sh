@@ -13,6 +13,7 @@ for f in ../web/js/*.js; do node --check "$f" || echo "SYNTAX $f"; done >"$O/syn
 run func $PY func_test.py "$U" "$O/func" fixtures/v1save.json
 run world $PY world_test.py "$U" "$O/world" fixtures/v2save.json
 run ai $PY ai_test.py "$U" "$O/ai" http://127.0.0.1:8766/v1 fixtures/v3save.json
+run ai2 $PY ai2_test.py "$U" "$O/ai2" http://127.0.0.1:8766/v1
 run release $PY release_test.py "$U" "$O/release" fixtures/v1save.json
 run onboarding $PY onboarding_test.py "$U" "$O/onboarding"
 run perf $PY perf_test.py "$U" "$O/perf"
