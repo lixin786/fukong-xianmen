@@ -62,3 +62,8 @@ body.world.land #wtop{right:auto;max-width:60vw}
 #wGuide p{margin:4px 0}#wGuide b{color:var(--gold,#e8c36a)}#wGuide .btn{margin-top:6px;min-height:36px;width:100%}
 
 .wtut{border:1px dashed rgba(232,195,106,.5);border-radius:8px;padding:6px 8px}
+@media (orientation:landscape) and (max-height:500px){
+  #wGuide{left:8px;transform:none;top:calc(var(--sat,0px) + 92px);width:min(320px,40vw);font-size:12px;line-height:1.45;padding:8px 10px}
+  #wGuide .btn{min-height:30px;margin-top:4px}
+  body.world.mob #wsheet{left:auto;right:6px;width:min(440px,54vw);max-height:calc(100vh - 150px)}
+}

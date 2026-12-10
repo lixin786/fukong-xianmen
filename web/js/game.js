@@ -298,7 +298,7 @@ function finishParts(g){
   if(!PB)return;
   var defs=[['plain',MAT_PLAIN,true,true],['roof',MAT_ROOF,true,true],['emis',MAT_EMIS,false,false],['glow',MAT_GLOW,false,false],['scan',MAT_SCAN,true,true],['fern',MAT_FERN,true,false],['brass',MAT_BRASS,true,false]];
   for(var i=0;i<defs.length;i++){var d=defs[i];if(!PB[d[0]].length)continue;
-    var m=new THREE.Mesh(mergeParts(PB[d[0]],d[2]),d[1]);m.castShadow=d[3];m.receiveShadow=d[3];g.add(m)}
+    var m=new THREE.Mesh(mergeParts(PB[d[0]],d[2]),d[1]);m.castShadow=d[3];m.receiveShadow=d[3];m.userData.part=d[0];g.add(m)}
   PB=null}
 function roofOld(g,w,d,h,mat,y){
   var m=add(g,ROOF,mat,0,y,0,w*0.884,h,d*0.884),rw=w*0.34,ry=y+h+0.02;
@@ -1089,11 +1089,36 @@ function makeBuilding(b){
   ornament(g,d,b);
   var w=d.s*T;
   for(var i=0;i<b.lvl;i++)add(g,GEO.sphLow,M.orb,-w/2+0.22+i*0.26,0.22,d.s===2?1.95:0.9,0.07);
-  finishParts(g);ornamentGlow(g,d,b);
+  finishParts(g);ornamentGlow(g,d,b);mergeStatic(g);
   var t=tiles.get(tkey(b.x,b.z));var isl=ISLANDS[t.isl];
   g.position.set((b.x-isl.cx)*T+w/2,t.h,(b.z-isl.cz)*T+w/2);
   if(b.rot)g.rotation.y=b.rot*Math.PI/2;
-  isl.group.add(g);b.mesh=g;return g}
+  isl.group.add(g);b.mesh=g;lodTag(g,w);return g}
+/* v6.9.3 任务 0-1：同一建筑里共用同一不透明材质、没有动画、没有子节点的零散网格（贴图木板、石块、牌匾底板、等级宝珠）合成一个网格。
+   画面不变，大殿 / 藏经阁各少约 20 次绘制。 */
+function mergeStatic(g){var an=new Set();animated.forEach(function(a){an.add(a.o)});var by={};
+  g.children.forEach(function(c){if(!c.isMesh||c.isInstancedMesh||c.isSkinnedMesh||c.children.length||c.userData.part||Object.keys(c.userData).length||an.has(c))return;
+    var m=c.material;if(!m||Array.isArray(m)||m.transparent||!c.geometry||!c.geometry.attributes.normal||!c.geometry.attributes.uv||c.geometry.morphAttributes&&Object.keys(c.geometry.morphAttributes).length)return;
+    (by[m.uuid]=by[m.uuid]||[]).push(c)});
+  for(var k in by){var L=by[k];if(L.length<2)continue;var P=[],N=[],U=[],cs=false,rs=false;
+    L.forEach(function(c){c.updateMatrix();var geo=c.geometry.index?c.geometry.toNonIndexed():c.geometry.clone();geo.applyMatrix4(c.matrix);
+      var pa=geo.attributes.position.array,na=geo.attributes.normal.array,ua=geo.attributes.uv.array;for(var i=0;i<pa.length;i++){P.push(pa[i]);N.push(na[i])}for(var j=0;j<ua.length;j++)U.push(ua[j]);
+      geo.dispose();cs=cs||c.castShadow;rs=rs||c.receiveShadow;g.remove(c)});
+    var mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));mg.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));mg.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
+    var mm=new THREE.Mesh(mg,L[0].material);mm.castShadow=cs;mm.receiveShadow=rs;mm.userData.part='plainTex';g.add(mm)}}
+/* v6.9.3 任务 0-1 远处建筑分级：离镜头注视点较远的建筑隐藏小零件（灯、金饰、幡旗、灵纹、牌匾等），主体不投影。
+   只隐藏自己藏起来的对象（userData.lodHid），不干扰其他代码对 visible 的控制。 */
+var LOD_PART={emis:1,glow:1,brass:1,fern:1},_lodV=new THREE.Vector3(),lodT=0,LOD_OFF=false;
+function lodTag(g,w){var det=[],body=[];g.children.forEach(function(c){var p=c.userData.part;
+    if(p==='plain'||p==='roof'||p==='scan'||p==='plainTex'){body.push(c);return}
+    if(LOD_PART[p]||c.isSprite){det.push(c);return}
+    if(c.isMesh&&c.geometry){c.geometry.boundingSphere||c.geometry.computeBoundingSphere();var r=c.geometry.boundingSphere.radius*Math.max(c.scale.x,c.scale.y,c.scale.z);if(r<Math.max(0.3,w*0.18))det.push(c);else body.push(c)}});
+  g.userData.lod={det:det,body:body,far:false}}
+function lodApply(g,far){var L=g.userData.lod;if(!L||L.far===far)return;L.far=far;
+  L.det.forEach(function(c){if(far){if(c.visible){c.visible=false;c.userData.lodHid=1}}else if(c.userData.lodHid){c.visible=true;c.userData.lodHid=0}});
+  L.body.forEach(function(c){if(far){c.userData.cs0=c.castShadow;c.castShadow=false}else if(c.userData.cs0!==undefined){c.castShadow=c.userData.cs0}})}
+function lodRadius(){return 34}
+function lodUpdate(force){var R=lodRadius(),R2=R*R;S.buildings.forEach(function(b){if(!b.mesh)return;b.mesh.getWorldPosition(_lodV);var dx=_lodV.x-cam.tx,dz=_lodV.z-cam.tz;lodApply(b.mesh,!LOD_OFF&&dx*dx+dz*dz>R2)})}
 /* v6.9 等级装饰：2 级起脊兽与檐灯，3 级起幡旗，4 级起地面灵纹，5 级金顶宝珠。脊兽等仍走 beginParts/finishParts 合批，只有灵纹单独一次绘制 */
 var ORN_SKIP={tree:1,lamp:1,pillar:1,pond:1,field:1,mist:1,rain:1,snow:1,storm:1,growth:1,insight:1,ward:1};
 /* 合批前零件还在 PB 里，按零件位置与缩放估算外形边界（单位几何体 ±0.5） */
@@ -2197,7 +2222,7 @@ function frame(now){
   if(sp>0){acc+=dt*sp;dayTick(dt*sp);
     while(acc>=1){acc-=1;simTick()}}
   if(WH.frame){try{WH.frame(dt,sp,time)}catch(ew){console.error(ew)}}
-  keyPan(dt);applyCam(dt);XF.update(dt,time);DF.update(dt,time);SC.update(dt);
+  keyPan(dt);applyCam(dt);lodT+=dt;if(lodT>0.3){lodT=0;try{lodUpdate()}catch(el){}}XF.update(dt,time);DF.update(dt,time);SC.update(dt);
   if(selD&&selD.mesh){selD.mesh.getWorldPosition(followPos);dring.position.set(followPos.x,followPos.y+(selD.realm>=2?0.42:0.08),followPos.z);dring.visible=true}
   updateSky(time);updateWx(dt,time);updateOrbs(dt,time);updateAnim(time,dt);updatePuffs(dt*(0.4+0.6*Math.min(sp,2)));updateMotes(dt,time);
   updateDisciples(dt*(sp>0?Math.min(sp,3):0.4),time);
@@ -2305,7 +2330,10 @@ var baguaTex=cvTex(512,function(g,s){var c=s/2;g.translate(c,c);g.strokeStyle='#
 var ringTex=cvTex(256,function(g,s){var gr=g.createRadialGradient(s/2,s/2,s*0.3,s/2,s/2,s/2);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(0.75,'rgba(255,255,255,0.9)');gr.addColorStop(0.85,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,s,s)});
 var beamTex=cvTex(64,function(g,s){var gr=g.createLinearGradient(0,0,s,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(0.5,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,s,s)});
 var live=[];
-function addFx(o,life,upd){o.renderOrder=6;scene.add(o);live.push({o:o,t:0,life:life,u:upd})}
+/* v6.9.3：同时存在的法阵/光柱等特效最多 FX_MAX 个，超出时提前收掉最早的（一键布局、批量升级时不再瞬间多出上百次绘制） */
+var FX_MAX=24;
+function addFx(o,life,upd){o.renderOrder=6;while(live.length>=FX_MAX){var L0=live.shift();scene.remove(L0.o);if(L0.o.geometry&&L0.o.geometry.dispose&&L0.o.geometry!==FSQ)L0.o.geometry.dispose();if(L0.o.material&&L0.o.material.dispose)L0.o.material.dispose()}
+  scene.add(o);live.push({o:o,t:0,life:life,u:upd})}
 function bMat(tex,col,op){return new THREE.MeshBasicMaterial({map:tex,color:new THREE.Color(col).multiplyScalar(X.post?2:1),transparent:true,opacity:op||1,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false,toneMapped:!X.post})}
 X.circle=function(p,col,r,life,spin){var m=new THREE.Mesh(new THREE.PlaneGeometry(2,2),bMat(baguaTex,col,0));m.rotation.x=-Math.PI/2;m.position.copy(p);m.position.y+=0.06;m.scale.setScalar(r);
   addFx(m,life||2.4,function(o,k,dt){o.material.opacity=Math.min(1,k*6)*Math.min(1,(1-k)*3)*0.95;o.rotation.z+=dt*(spin||1.2);o.scale.setScalar(r*(0.8+0.2*Math.min(1,k*4)))})};
@@ -3050,7 +3078,7 @@ else{var seenV=null;try{seenV=localStorage.getItem('xianxia-ver')}catch(e){}if(s
 try{localStorage.setItem('xianxia-ver',APP_VER);localStorage.setItem(ONB_KEY,'1')}catch(e){}
 if(loadNote)setTimeout(function(){toast(loadNote,{now:true,dur:5000})},800);
 if(loaded&&loaded.migratedFrom)save(true);
-window.__game={get offlineFrom(){return OFFLINE_FROM},herbCap:herbCap,resCap:resCap,addDisciple:addDisciple,zoomTo:function(d){distGoal=d;camGoal=null},WH:WH,paint:paintDisciple,dname:dname,modal:modal,closeModal:closeModal,stageText:stageText,fmt:fmt,hap:hap,setSpeed:setSpeed,isOpen:isOpen,get APP_VER(){return APP_VER},layout:layout,back:back,pause:setPaused,version:APP_VER,saveIO:saveIO,onboard:onboard,get QL(){return QL},setQuality:setQuality,toast:toast,get view(){return viewMode},setView:setView,stopCam:function(){camGoal=null;camVel.x=camVel.z=camVel.yaw=camVel.pitch=0},XP_NEED:XP_NEED,REALMS:REALMS,refresh:refreshAll,randomEvent:randomEvent,sim:simTick,get distGoal(){return distGoal},get focus(){return focus},get follow(){return followD},get S(){return S},B:B,ISLANDS:ISLANDS,tiles:tiles,cam:cam,place:place,tap:tap,pick:pick,simTick:simTick,select:select,setTool:setTool,
+window.__game={get offlineFrom(){return OFFLINE_FROM},lod:{update:lodUpdate,radius:lodRadius,set:function(on){LOD_OFF=!on;lodUpdate()},cam:function(){return cam}},herbCap:herbCap,resCap:resCap,addDisciple:addDisciple,zoomTo:function(d){distGoal=d;camGoal=null},WH:WH,paint:paintDisciple,dname:dname,modal:modal,closeModal:closeModal,stageText:stageText,fmt:fmt,hap:hap,setSpeed:setSpeed,isOpen:isOpen,get APP_VER(){return APP_VER},layout:layout,back:back,pause:setPaused,version:APP_VER,saveIO:saveIO,onboard:onboard,get QL(){return QL},setQuality:setQuality,toast:toast,get view(){return viewMode},setView:setView,stopCam:function(){camGoal=null;camVel.x=camVel.z=camVel.yaw=camVel.pitch=0},XP_NEED:XP_NEED,REALMS:REALMS,refresh:refreshAll,randomEvent:randomEvent,sim:simTick,get distGoal(){return distGoal},get focus(){return focus},get follow(){return followD},get S(){return S},B:B,ISLANDS:ISLANDS,tiles:tiles,cam:cam,place:place,tap:tap,pick:pick,simTick:simTick,select:select,setTool:setTool,
   levelUp:levelUp,addDisciple:addDisciple,newUI:newUI,setWx:setWx,expUI:expUI,prayUI:prayUI,achUI:achUI,spawnOrb:spawnOrb,collectOrb:collectOrb,checkAch:checkAch,save:function(){save(true)},select:function(id){select(id)},demolish:demolish,upgrade:upgrade,capOf:capOf,renderer:renderer,scene:scene,camera:camera};
 XF.setPost(QL===2);(function(){var el=$('bQ');if(el)el.textContent='画质：'+QL_NAME[QL]})();SC.init();window.__XF=XF;window.__SC=SC;SC._t={place:place,select:select,selectD:selectD,save:save,applyData:applyData,loadData:loadData,setLevel:function(l){S.level=l},own:function(){S.owned=[true,true,true,true,true];ISLANDS.forEach(paintLabel);refreshAll()},cam:cam};window.__DF=DF;
 requestAnimationFrame(frame);

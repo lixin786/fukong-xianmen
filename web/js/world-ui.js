@@ -177,7 +177,7 @@ function mapGuide(){var w=W(),tut=w.tut||(w.tut={});if(tut.map||$('wGuide'))retu
   document.body.appendChild(el);$('wGuideOK').onclick=function(){el.remove()};setTimeout(function(){if(el.parentNode)el.remove()},30000);var seen=0,iv=setInterval(function(){if(!el.parentNode){clearInterval(iv);return}var on=!!(window.__XW&&window.__XW.active);if(on)seen=1;else if(seen){el.remove();clearInterval(iv)}},400)}
 ui.mapGuide=mapGuide;
 ui.frame=function(dt){var w=W();hudT+=dt;if(hudT>0.5){hudT=0;ui.hud()}
-  if(!(w.tut&&w.tut.map))mapGuide();
+  if(!(w.tut&&w.tut.map)&&window.__XW&&window.__XW.active&&document.body.classList.contains('world'))mapGuide();
   var g=G();if(!g)return;var busy=g.isOpen('modal')||$('side').classList.contains('open')||!!(window.__AIUI&&window.__AIUI.isOpen());
   if(w.auc.cur&&w.d>w.auc.cur.open+1.5&&!busy){var r=X.aucClose();if(r)toast('🔨 拍卖结束：'+r.txt)}
   if(busy||Date.now()<evHold)return;
