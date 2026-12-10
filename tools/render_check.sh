@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/.."
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json
 G="$HOME/godot/godot --path . --rendering-driver vulkan --rendering-method mobile"
-rm -rf shots override.cfg; mkdir -p shots
+rm -rf shots override.cfg; mkdir -p shots; touch shots/.gdignore
 run(){ timeout 300 xvfb-run -a -s "-screen 0 1280x1280x24" $G "$@"; }
 run -- --stats > build/render.log 2>&1; echo "stats=$?"
 run --write-movie shots/sect.png --quit-after 6 > build/shot_sect.log 2>&1; echo "sect=$?"

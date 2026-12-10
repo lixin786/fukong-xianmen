@@ -1,6 +1,8 @@
 .godot/
-build/
-shots/
+build/*
+!build/.gdignore
+shots/*
+!shots/.gdignore
 signing/
 *.apk
 *.aab
