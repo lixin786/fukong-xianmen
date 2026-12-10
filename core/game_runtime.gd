@@ -10,6 +10,18 @@ var note := ""
 var seconds := 0.0
 var autosave := 0.0
 var running := true
+var ai: AiController
+var ai_transport: AiTransport
+var ai_gen := 0
+func ensure_ai() -> void:
+	if ai_transport == null:
+		ai_transport = AiTransport.new()
+		ai_transport.name = "AiTransport"
+		add_child(ai_transport)
+	if ai == null:
+		ai = AiController.new()
+		ai.setup(self, ai_transport)
+		ai.load_stats()
 func start(seed := 2024, supplied: Dictionary = {}) -> void:
 	if supplied.is_empty():
 		var loaded := SaveData.load_game()
@@ -32,6 +44,8 @@ func start(seed := 2024, supplied: Dictionary = {}) -> void:
 	world.W = restored if restored != null else world.model.new_world()
 	world.restore_departures()
 	state["_world"] = world.W
+	ensure_ai()
+	ai_gen += 1
 	seconds = 0
 	autosave = 0
 func _process(delta: float) -> void:
@@ -47,6 +61,7 @@ func _process(delta: float) -> void:
 			sim.orb_payloads.erase(orb)
 			state["_orbs"] = maxi(0, int(state["_orbs"]) - 1)
 	world.frame(delta, speed)
+	if ai != null: ai.tick()
 	autosave += delta
 	if autosave >= 30:
 		autosave = 0

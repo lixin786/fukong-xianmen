@@ -8,6 +8,6 @@ def run(name,cmd,marker):
  print('PASS',name,marker,flush=True)
 run('logic',['python3','tools/regression_2d.py'],'REGRESSION_2D_ALL_PASS')
 run('ui_rules',['python3','tools/ui_rules_check.py'],'UI_RULES_ALL_PASS 570 scenarios 4101 snapshots')
-run('ui_integration',[str(Path.home()/'godot/godot'),'--headless','--path','.','--script','tests/ui_integration_test.gd'],'UI_INTEGRATION_SUMMARY 54 PASS 0 FAIL')
+run('ui_integration',[str(Path.home()/'godot/godot'),'--headless','--path','.','--script','tests/ui_integration_test.gd'],'UI_INTEGRATION_SUMMARY 56 PASS 0 FAIL')
 run('ui_pick',[str(Path.home()/'godot/godot'),'--headless','--path','.','--script','tests/ui_pick_test.gd'],'UI_PICK_ALL_PASS 4')
 print('REGRESSION_2E_ALL_PASS',flush=True)

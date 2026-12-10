@@ -139,3 +139,28 @@ tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计
 阶段 3 尚未全部完成：现有 main/UI 没有启用云端调用；AI 设置、推演编排、NPC/史官、完整 schemaLines 提示词与宿主 Gradle 集成仍待接续。没有新 APK、真实 Key 调用、Android 插件实机加载或 Keystore 实机验收；不能把 AAR 构建通过等同于 Android 验收。3a 未改动存档或游戏规则基线。
 
 用户已授权并执行清理两份已解压 Godot 安装压缩包与 Godot bin/obj 编译中间目录。原引擎与精简模板保留，当前可用空间约 2.3 GB。Gradle 8.11.1 已放在 ~/work/gradle-8.11.1；系统配置未改。
+
+## 阶段3b：AI 控制器、AI 界面与 Gradle 插件集成（2026-12-10）
+
+### 已交付（本仓库）
+- `core/ai_controller.gd`：统一 AI 控制器：TD 调度/历史、NPC/聊天流程、史观、schema 与 provider 适配、安全文本上报、离线回退、取消与过期世界丢弃、注入整体作废、溢出钳制、解析重试与预算。
+- `core/game_ui.gd`：14 页原生导航（新增 AI 页 `ai_page`、交谈页 `talk_page`，底部导航 5/7），`_on_ai_partial` 流式刷新。
+- `core/ai_sse.gd`：OpenAI/Anthropic/Gemini 流式方言解析；坏 JSON 走非记录式解析（不刷引擎 ERROR）。
+- `core/ai_transport.gd`、`core/game_runtime.gd`、`core/game_commands.gd`：桌面 HTTP、`ai_gen` 代际、`ai_deal` 提案时两笔上限。
+- 测试：`tests/ai_controller_test.gd` **60/60 `AI_CONTROLLER_ALL_PASS`**（离线规则、mock 云、注入、取消、陈旧世界、史观、交易、排程）；`tests/ai_live_test.gd` 真实 API 冒烟（凭证仅环境变量，不落盘）。
+- `tools/mock_llm.py`：仓库内 mock；`sse()` 改为 Content-Length 预分帧（Godot HTTPRequest 读不到连接关闭响应体）。
+
+### Gradle 导出集成（桌面构建验证通过，未实机）
+- `export_presets.cfg`：`use_gradle_build=true`、`compress_native_libraries=true`、`min_sdk="24"`、`target_sdk="35"`、`plugins/FukongAI=true`；probe 包名/arm64/仅 INTERNET+VIBRATE 不变。
+- `android/build` 由模板 materialize（**不入库**，`.gitignore` 已排除）；`android/.build_version=4.7.2.stable`；`config.gradle`→compileSdk35/targetSdk35/buildTools35.0.0；wrapper 指向 GitHub v8.11.1+官方 SHA。
+- `android/plugins/FukongAI.gdap` + `FukongAI-release.aar`（15KB）。
+- godot-lib AAR 内 arm64 `.so` 替换为自定义小模板（与 `fukong_release.apk` SHA 一致），legacy 压缩打包。
+- 构建产物 `build/fukong-godot-gradle.apk` = **23,332,342 B（≤30MB）**；zipalign + apksigner 正式证书 SHA256 `2a32a3e3…138909`；badging：`com.fukong.xianmen.probe` / minSdk24 / **targetSdk35** / compileSdk35 / 仅 INTERNET+VIBRATE / native `arm64-v8a`；dex 含 `com/fukong/xianmen/{FukongAI,AiHttp,KeyVault,KeyPolicy}`；manifest 含 `org.godotengine.plugin.v2.FukongAI`。
+- **未实机验证**（无设备）；不宣称设备/运行时验收。
+
+### 回归
+- `REGRESSION_3A_ALL_PASS`、`REGRESSION_2E_ALL_PASS`（ui_integration 56/0，新增 AI/交谈2页）。
+
+### 待办
+- 真实 API 冒烟：megaseek/CF 对沙箱 IP 重置 TLS（会话早期 `/v1/models` 曾 200），解封后跑 `tests/ai_live_test.gd`（期望 `AI_LIVE_ALL_PASS`）。
+- 阶段4：正式包名/签名迁移、旧 WebView 清理。

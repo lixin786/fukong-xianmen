@@ -5,6 +5,9 @@ signal completed(id:int,status:int,body:String,error:String)
 var native:Object
 var next_id:=1
 var active:Dictionary={}
+# Every finished request stores [status,body,error] here so wait(id) works even
+# when completion happened before the caller started awaiting. No key material.
+var results:Dictionary={}
 # Desktop fallback holds a key in memory only. Never serialize this object.
 var _memory_key:=""
 var _memory_host:=""
@@ -46,39 +49,75 @@ func key_clear()->void:
 	for id in active.keys():cancel(id)
 	if native:native.keyClear()
 	_memory_key="";_memory_host=""
-func request(url:String,body:Dictionary,timeout_ms:=30000)->int:
+## POST JSON. `headers` values may contain the {{KEY}} placeholder, which is
+## substituted natively (host-bound) or on desktop after a host match check.
+## Omitting headers sends Authorization: Bearer {{KEY}} as before.
+func request(url:String,body:Dictionary,timeout_ms:=30000,headers:Dictionary={}) -> int:
 	var id:=next_id;next_id+=1
 	var bad:=url_check(url)
 	if not bad.is_empty():
 		_reject.call_deferred(id,-4,bad);return id
 	var host:=url_host(url)
-	var info:=key_info()
-	if not info.get("has",false) or info.get("host","")!=host:
-		_reject.call_deferred(id,-4,"请为当前服务商设置 Key");return id
+	var hdr:Dictionary={"Content-Type":"application/json"}
+	if headers.is_empty():
+		hdr["Authorization"]="Bearer {{KEY}}"
+	else:
+		for k in headers:hdr[str(k)]=str(headers[k])
+	var need:=false
+	for k in hdr:
+		if "{{KEY}}" in str(hdr[k]):need=true;break
+	if need:
+		var info:=key_info()
+		if not info.get("has",false) or info.get("host","")!=host:
+			_reject.call_deferred(id,-4,"请为当前服务商设置 Key");return id
 	active[id]=true
 	if native:
-		native.postStream(id,url,JSON.stringify({"Authorization":"Bearer {{KEY}}"}),JSON.stringify(body),timeout_ms)
+		native.postStream(id,url,JSON.stringify(hdr),JSON.stringify(body),timeout_ms)
 	else:
+		var lines:PackedStringArray=[]
+		var mismatch:=false
+		for k in hdr:
+			var v:=str(hdr[k])
+			if "{{KEY}}" in v:
+				if _memory_host!=host:mismatch=true;break
+				v=v.replace("{{KEY}}",_memory_key)
+			lines.append(str(k)+": "+v)
+		if mismatch:
+			active.erase(id);_reject.call_deferred(id,-4,"Key 与服务商地址不一致");return id
 		var http:=HTTPRequest.new()
 		http.max_redirects=0;http.body_size_limit=512*1024;http.timeout=clampf(timeout_ms/1000.0,3,120)
 		add_child(http);active[id]=http
 		http.request_completed.connect(func(result,status,_headers,data):
 			if not active.has(id):return
 			active.erase(id);http.queue_free()
-			completed.emit(id,status if result==HTTPRequest.RESULT_SUCCESS else -1,data.get_string_from_utf8() if result==HTTPRequest.RESULT_SUCCESS and status>=200 and status<300 else "","" if result==HTTPRequest.RESULT_SUCCESS and status>=200 and status<300 else "请求失败"))
-		var error:=http.request(url,["Authorization: Bearer "+_memory_key,"Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(body))
+			if result==HTTPRequest.RESULT_SUCCESS and status>=200 and status<300:
+				_finish(id,status,data.get_string_from_utf8(),"")
+			elif result==HTTPRequest.RESULT_SUCCESS:
+				_finish(id,status,"","HTTP "+str(status))
+			else:
+				_finish(id,-1,"","请求失败"))
+		var error:=http.request(url,lines,HTTPClient.METHOD_POST,JSON.stringify(body))
 		if error!=OK:
 			active.erase(id);http.queue_free();_reject.call_deferred(id,-1,"请求无法启动")
 	return id
-func _reject(id:int,status:int,error:String)->void:completed.emit(id,status,"",error)
+## Await one request by id. Returns [status:int, body:String, error:String].
+func wait(id:int)->Array:
+	while not results.has(id):await completed
+	var r:Variant=results[id]
+	results.erase(id)
+	return r if r is Array else [-1,"","内部错误"]
+func _reject(id:int,status:int,error:String)->void:_finish(id,status,"",error)
+func _finish(id:int,status:int,body:String,error:String)->void:
+	results[id]=[status,body,error]
+	completed.emit(id,status,body,error)
 func _native_done(id:int,status:int,body:String,error:String)->void:
 	if not active.has(id):return
-	active.erase(id);completed.emit(id,status,body,error)
+	active.erase(id);_finish(id,status,body,error)
 func cancel(id:int)->void:
 	if not active.has(id):return
 	if native:native.cancel(id)
 	else:
 		var http:HTTPRequest=active[id]
-		active.erase(id);http.cancel_request();http.queue_free();completed.emit(id,-3,"","已取消")
+		active.erase(id);http.cancel_request();http.queue_free();_finish(id,-3,"","已取消")
 func _exit_tree()->void:
 	for id in active.keys():cancel(id)

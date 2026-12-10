@@ -13,6 +13,12 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 	var out: Variant
 	match id:
 		"diplomacy": return diplomacy(p["kind"],int(p["f"]),p.get("compensate",false))
+		"ai_deal":
+			if runtime.ai == null or not p.get("deal") is Dictionary:
+				return result(false,"交易不可用")
+			var deal_out: Dictionary = runtime.ai.deal_exec(str(p.get("target","")), p["deal"])
+			if deal_out.has("err"): return result(false, str(deal_out["err"]))
+			return result(true, str(deal_out.get("txt","交易完成")))
 		"sect_event": return resolve_sect_event(int(p["uid"]),p["mode"])
 		"orb":
 			var found:Dictionary={}

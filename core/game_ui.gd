@@ -32,12 +32,26 @@ var pending: Callable
 var is_map := false
 var last_sect_event := -1
 var contract_offers: Dictionary = {}
-const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "save": "存档"}
+var talk_target := ""
+var talk_text := ""
+var talk_status := ""
+var talk_deals: Array = []
+var talk_rej: Array = []
+var talk_done: Array = []
+var talk_reply: Label
+var ai_base_edit: LineEdit
+var ai_model_edit: LineEdit
+var ai_key_edit: LineEdit
+const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "ai": "天机", "talk": "交谈", "save": "存档"}
 const RES := {"stone": "灵石", "wood": "灵木", "herb": "灵药", "pill": "灵丹", "qi": "灵气", "rep": "声望"}
 func bind(value: GameRuntime) -> void:
 	runtime = value
 	commands = GameCommands.new(value)
 	runtime.state_changed.connect(refresh_header)
+	runtime.ensure_ai()
+	runtime.ai.updated.connect(_on_ai_updated)
+	runtime.ai.npc_partial.connect(_on_ai_partial)
+	runtime.ai.busy_changed.connect(_on_ai_busy)
 func _ready() -> void:
 	layer = 5
 	root = Control.new()
@@ -111,7 +125,7 @@ func _ready() -> void:
 	bar.add_child(title)
 	button(bar, "收起 ×", close, "sheet_close")
 	nav = GridContainer.new()
-	nav.columns = 4
+	nav.columns = 5
 	stack.add_child(nav)
 	for key in PAGES:
 		button(nav, PAGES[key], open_page.bind(key), "tab_" + key)
@@ -225,6 +239,8 @@ func render() -> void:
 		"war": war_page()
 		"expedition": expedition_page()
 		"records": records_page()
+		"ai": ai_page()
+		"talk": talk_page()
 		"save": save_page()
 func refresh_header() -> void:
 	if runtime == null or not is_instance_valid(header): return
@@ -565,7 +581,7 @@ func responsive()->void:
 	var landscape:=physical.x>physical.y
 	var target:=Vector2i(1280,720) if landscape else Vector2i(720,1280)
 	if window.content_scale_size!=target:window.set_deferred("content_scale_size",target)
-	nav.columns=6 if landscape else 4
+	nav.columns=7 if landscape else 5
 	sheet.offset_top=122 if landscape else 150
 
 func select_build_tile(pos:Vector2i)->void:
@@ -582,3 +598,286 @@ func update_quote()->void:
 	if page!="market" or not is_instance_valid(quote_label):return
 	var w:=runtime.world
 	quote_label.text="持有 %s %.0f · 买入 %d / 卖出 %d 灵石（当前数量 %d）" % [w.defs["GOODS"][selected_good]["n"],w.have(selected_good),w.quote(4,selected_good,quantity,false),w.quote(4,selected_good,quantity,true),quantity]
+
+
+# ---------------------------------------------------------------- AI pages ----
+func _on_ai_updated() -> void:
+	if page == "talk": render()
+func _on_ai_busy(kind: String, _label: String) -> void:
+	if page == "talk" and kind == "npc": render()
+func _on_ai_partial(text: String) -> void:
+	if is_instance_valid(talk_reply): talk_reply.text = text
+func _ai_feature_toggled(on: bool, feature: String) -> void:
+	runtime.ai.cfg["on"][feature] = on
+	runtime.ai.save_cfg()
+func ai_page() -> void:
+	var ai := runtime.ai
+	heading("天机 · 云端 AI 设置")
+	label("密钥只保存在本机安全区域（或内存），不进存档、不进导出、不进日志。联网时只发送世界摘要与对话文本；世界规则始终由本机裁定，离线时游戏照常进行。")
+	var info := ai.key_status()
+	var has_key := bool(info.get("has", false))
+	label("状态：%s\n地址：%s\n模型：%s\nKey：%s" % [
+		"✅ 已就绪" if ai.is_ready() else "○ 未就绪（" + ai.offline_why() + "）",
+		str(ai.cfg.get("base", "")) if str(ai.cfg.get("base", "")) != "" else "未填写",
+		str(ai.cfg.get("model", "")) if str(ai.cfg.get("model", "")) != "" else "未填写",
+		("已设置 · " + str(info.get("mask", "****")) + " · " + str(info.get("host", "")) + " · " + ("安全存储" if bool(info.get("secure", false)) else "内存存储")) if has_key else "未设置"])
+	heading("服务商预设")
+	var pkeys: Array = AiController.PRESETS.keys()
+	var pnames: Array = []
+	for k in pkeys: pnames.append(str(AiController.PRESETS[k].get("n", k)))
+	choose(content, pnames, pkeys.find(str(ai.cfg.get("preset", "custom"))), func(i):
+		var pk: String = str(pkeys[i])
+		ai.cfg["preset"] = pk
+		var pd: Dictionary = AiController.PRESETS[pk]
+		if str(pd.get("base", "")) != "": ai.cfg["base"] = pd["base"]
+		if str(pd.get("model", "")) != "": ai.cfg["model"] = pd["model"]
+		ai.save_cfg()
+		status.text = "已选择 " + str(pd.get("n", pk))
+		render()
+	, "ai_preset")
+	heading("地址与模型（OpenAI 兼容 / 预设指定）")
+	ai_base_edit = LineEdit.new()
+	ai_base_edit.name = "ai_base"
+	ai_base_edit.text = str(ai.cfg.get("base", ""))
+	ai_base_edit.placeholder_text = "https://api.example.com/v1"
+	ai_base_edit.custom_minimum_size.y = 52
+	content.add_child(ai_base_edit)
+	ai_model_edit = LineEdit.new()
+	ai_model_edit.name = "ai_model"
+	ai_model_edit.text = str(ai.cfg.get("model", ""))
+	ai_model_edit.placeholder_text = "模型名"
+	ai_model_edit.custom_minimum_size.y = 52
+	content.add_child(ai_model_edit)
+	button(content, "保存地址与模型", func():
+		ai.cfg["base"] = ai_base_edit.text
+		ai.cfg["model"] = ai_model_edit.text
+		ai.save_cfg()
+		status.text = "已保存服务商设置"
+		render()
+	, "ai_save_cfg")
+	heading("API Key（仅本机）")
+	ai_key_edit = LineEdit.new()
+	ai_key_edit.name = "ai_key"
+	ai_key_edit.secret = true
+	ai_key_edit.placeholder_text = "粘贴服务商提供的 Key"
+	ai_key_edit.custom_minimum_size.y = 52
+	content.add_child(ai_key_edit)
+	var keyrow := row()
+	button(keyrow, "保存 Key", func():
+		var base := str(ai.cfg.get("base", ""))
+		if base.is_empty():
+			status.text = "请先保存服务商地址"
+			return
+		var res := runtime.ai_transport.key_set(ai_key_edit.text, base)
+		if str(res).begins_with("error:"): status.text = "⚠ " + str(res).substr(6)
+		else: status.text = "✅ Key 已保存（" + str(res) + "）"
+		render()
+	, "ai_key_set")
+	button(keyrow, "清除 Key", func():
+		runtime.ai_transport.key_clear()
+		status.text = "已清除本机 Key"
+		render()
+	, "ai_key_clear")
+	var en := CheckButton.new()
+	en.name = "ai_enabled"
+	en.text = "启用云端 AI（关闭时全部走离线规则）"
+	en.button_pressed = bool(ai.cfg.get("enabled", false))
+	en.custom_minimum_size.y = 52
+	en.toggled.connect(func(on):
+		ai.cfg["enabled"] = on
+		ai.save_cfg()
+		status.text = "云端 AI 已" + ("启用" if on else "关闭"))
+	content.add_child(en)
+	heading("允许使用的功能")
+	for feat in [["td", "天道推演"], ["npc", "NPC 对话"], ["sg", "史官"]]:
+		var cb := CheckButton.new()
+		cb.name = "ai_on_" + str(feat[0])
+		cb.text = "允许：" + str(feat[1])
+		cb.button_pressed = bool(ai.cfg.get("on", {}).get(str(feat[0]), true))
+		cb.custom_minimum_size.y = 48
+		cb.toggled.connect(_ai_feature_toggled.bind(str(feat[0])))
+		content.add_child(cb)
+	var row1 := row()
+	var l1 := Label.new()
+	l1.text = "推演间隔（天）"
+	row1.add_child(l1)
+	var sp1 := SpinBox.new()
+	sp1.name = "ai_every"
+	sp1.min_value = 3
+	sp1.max_value = 60
+	sp1.value = int(ai.cfg.get("every", 10))
+	sp1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp1.value_changed.connect(func(v):
+		ai.cfg["every"] = int(v)
+		ai.save_cfg())
+	row1.add_child(sp1)
+	var row2 := row()
+	var l2 := Label.new()
+	l2.text = "超时（秒）"
+	row2.add_child(l2)
+	var sp2 := SpinBox.new()
+	sp2.name = "ai_timeout"
+	sp2.min_value = 5
+	sp2.max_value = 120
+	sp2.value = int(ai.cfg.get("timeout", 30))
+	sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp2.value_changed.connect(func(v):
+		ai.cfg["timeout"] = int(v)
+		ai.save_cfg())
+	row2.add_child(sp2)
+	var lc := CheckButton.new()
+	lc.name = "ai_lowcost"
+	lc.text = "省钱模式（更短摘要与更少动作）"
+	lc.button_pressed = bool(ai.cfg.get("lowCost", false))
+	lc.custom_minimum_size.y = 48
+	lc.toggled.connect(func(on):
+		ai.cfg["lowCost"] = on
+		ai.save_cfg())
+	content.add_child(lc)
+	heading("手动执行")
+	button(content, "测试连接", func():
+		status.text = "连接测试中…"
+		var r: Dictionary = await ai.test_conn()
+		status.text = str(r.get("msg", "测试失败"))
+		render()
+	, "ai_test")
+	button(content, "立即推演天道", func():
+		status.text = "🔮 天道推演中…"
+		var r: Dictionary = await ai.run_tiandao(true)
+		if bool(r.get("busy", false)): status.text = "正在推演，请稍候"
+		elif bool(r.get("stale", false)): status.text = "世界已切换，结果作废"
+		elif bool(r.get("offline", false)): status.text = "离线规则天道已记下本期天机"
+		elif bool(r.get("fallback", false)): status.text = "云端未回应，已用离线规则（" + str(r.get("err", "")) + "）"
+		elif bool(r.get("ok", false)): status.text = "🔮 " + str(r.get("report", {}).get("omen", "推演完成"))
+		else: status.text = "⚠ " + str(r.get("err", "推演失败"))
+		render()
+	, "ai_td_now")
+	button(content, "立即撰写史书", func():
+		status.text = "🖋️ 史官执笔中…"
+		var r: Dictionary = await ai.run_shiguan(true)
+		if bool(r.get("busy", false)): status.text = "史官正在写，请稍候"
+		elif bool(r.get("stale", false)): status.text = "世界已切换，结果作废"
+		elif bool(r.get("ok", false)): status.text = "🖋️《" + str(r.get("annal", {}).get("t", "")) + "》已完成"
+		else: status.text = "⚠ " + str(r.get("err", "撰写失败"))
+		render()
+	, "ai_sg_now")
+	if not ai.busy.is_empty():
+		label("⏳ " + "、".join(Array(ai.busy.values())))
+	heading("最近天道报告")
+	var reports: Array = runtime.world.W.get("ai", {}).get("reports", [])
+	if reports.is_empty(): label("暂无报告。")
+	else:
+		var view: Array = reports.slice(-5)
+		view.reverse()
+		for r in view:
+			if not r is Dictionary: continue
+			var line := "第%d日 · %s · %s" % [int(r.get("d", 0)), "天道" if str(r.get("src", "")) == "llm" else "规则", str(r.get("omen", ""))]
+			if r.get("note"): line += "\n" + str(r.get("note"))
+			for a in r.get("acts", []): line += "\n ✓ " + str(a)
+			for rj in r.get("rej", []): line += "\n ✗ " + str(rj)
+			label(line)
+	heading("最近史书")
+	var annals: Array = runtime.world.W.get("ai", {}).get("annals", [])
+	if annals.is_empty(): label("暂无史书。")
+	else:
+		var av: Array = annals.slice(-3)
+		av.reverse()
+		for an in av:
+			if not an is Dictionary: continue
+			label("《%s》 第%d-%d日 · %s\n%s" % [str(an.get("t", "")), int(an.get("d0", 0)), int(an.get("d1", 0)),
+				"天道执笔" if str(an.get("src", "")) == "llm" else "史官（规则）", str(an.get("x", ""))])
+func talk_page() -> void:
+	var ai := runtime.ai
+	var w := runtime.world
+	heading("当面交谈 · 模型只出主意")
+	var ids: Array = []
+	var names: Array = []
+	ids.append("elder"); names.append("🧙 传功长老·玄微子")
+	ids.append("merchant"); names.append("🧳 云游行商·胡三娘")
+	for i in 8:
+		if bool(w.W["fac"][i].get("alive", false)):
+			ids.append("f" + str(i))
+			names.append("🏛️ " + str(w.defs["FAC"][i]["name"]))
+	for d in runtime.state.get("disciples", []):
+		ids.append(AiController.disciple_key(d))
+		names.append("🧑 " + str(d.get("name", "")))
+	if talk_target == "" or not talk_target in ids: talk_target = str(ids[0])
+	choose(content, names, ids.find(talk_target), func(i):
+		talk_target = str(ids[i])
+		talk_status = ""
+		talk_deals = []
+		talk_rej = []
+		talk_done = []
+		render()
+	, "talk_pick")
+	var n: Variant = ai.npc_of(talk_target)
+	var m := ai.mem(talk_target)
+	if n is Dictionary:
+		label("%s %s · 对你印象 %d" % [str(n["ic"]), str(n["name"]), int(m.get("imp", 0))])
+	var log: Array = m.get("log", [])
+	if log.is_empty(): label("（还没有交谈记录）")
+	for t in log.slice(-6):
+		if not t is Dictionary: continue
+		var who := "宗主：" if str(t.get("r", "")) == "p" else "对方："
+		label(who + str(t.get("t", "")))
+	talk_reply = Label.new()
+	talk_reply.name = "talk_reply"
+	talk_reply.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	talk_reply.text = talk_status
+	content.add_child(talk_reply)
+	for line in talk_done: label("✅ " + str(line))
+	for line in talk_rej: label("⚠ 已拦截：" + str(line))
+	for i in talk_deals.size():
+		var deal: Dictionary = talk_deals[i]
+		if bool(deal.get("done", false)):
+			label("✓ 已成交 · " + str(deal.get("label", "")))
+		else:
+			action("成交 · " + str(deal.get("label", "")), "ai_deal", {"target": talk_target, "deal": deal}, true, "确认执行这笔交易？")
+	var te := TextEdit.new()
+	te.name = "talk_edit"
+	te.custom_minimum_size.y = 140
+	te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	te.text = talk_text
+	te.text_changed.connect(func():
+		if is_instance_valid(te): talk_text = te.text)
+	content.add_child(te)
+	var brow := row()
+	button(brow, "发送", _talk_send, "talk_send")
+	button(brow, "取消回复", func():
+		ai.cancel_talk()
+		status.text = "已请求取消"
+	, "talk_cancel")
+	label("未配置 AI 或云端失败时自动使用离线规则回复；模型输出的任何结果都经本机白名单与上限校验后才生效。")
+func _talk_send() -> void:
+	var ai := runtime.ai
+	var text := talk_text.strip_edges()
+	if text.is_empty():
+		status.text = "说点什么吧"
+		return
+	talk_status = "对方思索中…"
+	talk_done = []
+	talk_rej = []
+	talk_deals = []
+	render()
+	var r: Dictionary = await ai.say(talk_target, text)
+	if bool(r.get("busy", false)):
+		talk_status = "上一句还没说完，请稍候或先取消"
+	elif bool(r.get("cancelled", false)):
+		talk_status = "已取消"
+	elif r.has("err") and not r.has("reply"):
+		talk_status = "⚠ " + str(r["err"])
+	else:
+		var prefix := ""
+		if bool(r.get("offline", false)):
+			prefix = "（离线规则" + ("：" + str(r.get("why", "")) if str(r.get("why", "")) != "" else "") + "）"
+		talk_status = prefix + str(r.get("reply", ""))
+		talk_done = r["done"] if r.get("done") is Array else []
+		talk_rej = r["rej"] if r.get("rej") is Array else []
+		talk_deals = r["deals"] if r.get("deals") is Array else []
+		if bool(r.get("inj", false)):
+			talk_rej = talk_rej.duplicate()
+			talk_rej.append("检测到套话：正向结果已作废")
+		talk_text = ""
+		if bool(r.get("limit", false)): talk_status = str(r.get("reply", ""))
+	status.text = "交谈完成" if r.has("reply") else "交谈未完成"
+	render()
