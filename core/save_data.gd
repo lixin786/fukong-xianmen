@@ -9,8 +9,10 @@ const SAVE_VER := 4
 const MAXLVL := 5
 const REALM_N := 6
 const SECT_MAX := 5
+## 32 种建筑：game.js 的 B 表 21 种 + SC 扩展模块 11 种（由 v6.9.6 运行时 Object.keys(B) 导出核对）
 const BTYPES := ["hall", "field", "wood", "mine", "dorm", "tree", "lamp", "array", "train", "pond", "alchemy",
-	"forge", "library", "shield", "pillar", "gate", "market", "beast", "mystic", "tele", "resonance"]
+	"forge", "library", "shield", "pillar", "gate", "market", "beast", "mystic", "tele", "resonance",
+	"corridor", "crystal", "shanmen", "bell", "lingguan", "arena", "merit", "chuangong", "law", "ancestor", "cave"]
 const WX := ["clear", "mist", "rain", "snow", "storm"]
 const EDICT_MODES := ["growth", "insight", "ward"]
 

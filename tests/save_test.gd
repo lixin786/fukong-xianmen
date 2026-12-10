@@ -91,5 +91,24 @@ func _init() -> void:
 			last = rr.next()
 		ok("mulberry32_seed_%d" % c[0], absf(first - c[1]) < 1e-11 and absf(last - c[2]) < 1e-11)
 
+	# 8 全部 32 种建筑读写不丢（2a 补漏：原列表只有 21 种）
+	var all := ["hall", "field", "wood", "mine", "dorm", "tree", "lamp", "array", "train", "pond", "alchemy",
+		"forge", "library", "shield", "pillar", "gate", "market", "beast", "mystic", "tele", "resonance",
+		"corridor", "crystal", "shanmen", "bell", "lingguan", "arena", "merit", "chuangong", "law", "ancestor", "cave"]
+	ok("btypes_count_32", SaveData.BTYPES.size() == 32 and all.all(func(x): return x in SaveData.BTYPES))
+	var raw8 := fixture(fx, 3)
+	raw8["buildings"] = []
+	for i in all.size():
+		raw8["buildings"].append({"id": i + 1, "type": all[i], "x": i, "z": 0, "lvl": 1 + i % 5, "rot": 0})
+	var S8 := SaveData.apply(SaveData.migrate(raw8))
+	ok("all_types_survive_load", S8["buildings"].size() == 32, str(S8["buildings"].size()))
+	SaveData.save(S8, "0.2.1-test", true)
+	var S9: Dictionary = SaveData.load_game()["state"]
+	var types9: Array = S9["buildings"].map(func(b): return b["type"])
+	var lv9: Array = S9["buildings"].map(func(b): return b["lvl"])
+	ok("all_types_survive_roundtrip", types9 == all, str(types9.size()))
+	ok("all_types_levels_kept", lv9 == range(32).map(func(i): return 1 + i % 5))
+	ok("unknown_type_dropped", SaveData.apply(SaveData.migrate({"v": 4, "res": {}, "buildings": [{"type": "nope", "x": 0, "z": 0, "lvl": 1}]}))["buildings"].is_empty())
+
 	print("SUMMARY %d / %d" % [pass_n, pass_n + fail_n])
 	quit(0 if fail_n == 0 else 1)

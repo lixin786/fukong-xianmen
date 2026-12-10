@@ -28,3 +28,7 @@
 - 弟子缺 `seed` 时，JS 用 `Math.random()`，这里用 `randf()`，两边结果本来就不确定，不影响对照。
 - 读档时建筑 id 和 JS 一样重新分配，`nextId` 行为一致。
 - 本批没改画面，没出新 APK。
+
+## 补丁（2a.1）
+- 建筑类型从 21 种补到 32 种（漏了 SC 扩展模块的 corridor、crystal、shanmen、bell、lingguan、arena、merit、chuangong、law、ancestor、cave）；旧列表会在读档时丢弃这些建筑。
+- 新增 5 项测试：32 种建筑各一座的存档读档、存档往返、等级保持，未知类型丢弃。save_test 35/35。
