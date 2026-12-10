@@ -1,0 +1,106 @@
+# 浮空仙门 · Godot 迁移 交接任务书（2026-12-10，截至 2b）
+
+> 写给接手的开发 Agent。请按顺序阅读：
+> 1. `~/handoff-v6.9.6/浮空仙门-v6.9.6-开发交接包/01-提示词/浮空仙门-交接开发提示词.md` 的「一、通用上下文」——硬性约束全部继续有效（包名、签名、存档兼容、Key 不进存档、AI 只走白名单、离线可玩、手机优先、只有两项权限）。
+> 2. 同目录《浮空仙门-v6.9.6-后续任务交付书.md》——three.js 版现状、代码地图、环境上的坑。
+> 3. 本文件——Godot 迁移做到哪了、所有者做过哪些决定、剩下怎么做。
+> 4. `~/fukong-godot/reports-proto-v0.1.0.md`、`reports-2a.md`、`reports-2b.md`。
+>
+> 本文件与 v6.9.6 任务书冲突时，以本文件为准（例如 APK 体积上限、引擎）。
+
+---
+
+## 一、所有者已经做过的决定（不要再问）
+1. **正式迁移到 Godot 4.7.2**（推翻 v6.9.6 任务书「三-5 继续用 three.js」）。
+2. **APK 体积上限放宽到 30 MB**（原 15 MB）。实测 Godot 空项目 arm64 官方模板 26.4 MB、精简模板 21.8 MB。
+3. **任务 4（留存与系统）暂停**，专心迁移。three.js 版只修 bug，不加功能。
+4. **读档恢复建筑等级**：three.js v6.9.6 的 `applyData` 用 `place()` 重建建筑，等级全部回到 1 级（已实测确认）。Godot 版修复；**three.js 正式版暂不修**。
+5. 暂不做真机测试（所有者暂时没有设备）。所有性能、触控、启动结论都要写「未实机验证」。
+
+## 二、当前状态
+
+### 仓库与产物
+| 项 | 位置 / 值 |
+|---|---|
+| Godot 项目 | `~/fukong-godot`，Git 分支 `main`，最新提交 `391598c`，工作区干净 |
+| 引擎 | `~/godot/godot`（4.7.2.stable.official，SHA-512 已核对），Android 官方模板已装在 `~/.local/share/godot/export_templates/4.7.2.stable/` |
+| 精简 release 模板 | `~/godot/custom/fukong_release.apk`（自编译 arm64，关了 2D 物理、Jolt、导航、联机、XR、glTF 运行时、SVG、视频、MP3、复杂排版、可视化着色器等；**没做 LTO**，见四-1） |
+| 自编译源码 | `~/godot-src/godot-4.7.2-stable`，配置 `custom_fukong.py`，NDK 29.0.14206865 在 `~/android-sdk/ndk/` |
+| 最新样机 APK | `~/mcp_out/fukong-godot-proto-v0.1.3.apk`，22.9 MB，包名 `com.fukong.xianmen.probe`（**不会覆盖正式版**），release 证书 `2a32a3e3…0138909`，权限 INTERNET + VIBRATE，minSdk 24 / targetSdk 36，仅 arm64-v8a |
+| three.js 正式版 | `~/handoff-v6.9.6/…/03-源码/fukong-app`，分支 `v6.9.x`，`a29dae8`，**未改动** |
+| 签名 | 已解压到 `fukong-app/signing/`（在 .gitignore 里）。Godot 项目里**没有**签名文件，`tools/export.sh` 从那里读，密码走环境变量，不打印 |
+| 其他 | `~/fukong-godot-probe`（阶段 0 探针，可删）、`~/skills-ref`（游戏开发 skill 仓库副本，Apache-2.0） |
+
+### 已完成
+| 阶段 | 内容 | 验证 |
+|---|---|---|
+| 0 | Godot 能出包、签名、守住权限；自编译精简模板 | 证书、包名、权限核对通过 |
+| 1 | 宗门 + 大地图静态样机（按材质合批、MultiMesh 军队/旗/云、势力名 2D 标签、中文字体） | 软件渲染 draw call：宗门 1、大地图 5；截图自查 |
+| 2a | 存档结构与读写 `core/save_data.gd`：key `xianxia-floating-sect-v1`、v1→v4 迁移、主档 + 两个备份、损坏另存、32 种建筑、读档恢复等级 | `tests/save_test.gd` **35/35**；Godot 写的存档 three.js v6.9.6 能读（`tools/crosscheck_js.py`） |
+| 2b | 宗门每秒循环 `core/sect_sim.gd`：产出/消耗/坊市/仓储、修炼突破、峰脉/峰主/中轴、灵潮、律令、成就、天气、事件倒计时、传送阵；`core/mulberry.gd` 与 JS 逐位一致 | 与真实 v6.9.6 simTick **逐 tick 对照 12/12 通过**（4 场景 × 3 种子 × 1,500 秒） |
+
+### 项目结构（`~/fukong-godot`）
+```
+core/   prefab.gd composer.gd（合批） look.gd orbit.gd hud.gd
+        save_data.gd（2a） mulberry.gd sect_sim.gd（2b）
+scenes/ sect.gd map.gd           main.gd/main.tscn（入口，-- --scene=map / --stats）
+data/   sect_data.json（v6.9.6 运行时导出：32 种建筑定义 + 5 岛 516 地块）
+models/ 34 个 GLB（由 tools/decompress_glb.cjs 从 ~/art-assets/models 解压 meshopt 得到）
+fonts/  wenkai.ttf + OFL.txt
+tests/  save_test.gd  sim_gd.gd  fixtures/v1~v3save.json  scen/s1~s4*.json
+tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计+截图）
+        sim_js.py sim_cmp.py sim_run.sh sim_all.sh（数值对照） crosscheck_js.py decompress_glb.cjs
+```
+
+## 三、剩下的任务
+
+### 2c 弟子（下一个）
+- 招收（费用、上限 capOf、山门 -20%）、弟子身份晋升（杂役→外门→内门→真传，传功殿、真传洞府席位）、任命/卸任峰主
+- 云游探索 `S.exp`（EXP_T=60，expDone 结算、12% 受伤；**2b 的 sim_tick 里有 assert 拦着 exp 非空，做 2c 时去掉**）
+- 宗门大比（bigComp，180 秒冷却）、宗门委托（genComm 用 mulberry32((day*977+level*31)|0)）
+- 验收：沿用 2b 的对照工具，玩家操作在 JS 和 Godot 同一 tick 执行，逐 tick 比较。
+- 同时补 2b 留下的：建造（place：解锁、浮岛已购、占地、费用、唯一）、拆除（返还 50%）、升级、宗门升级的对照。
+
+### 2d 九州世界
+- `world-core.js / world-ext.js / world-war.js`：地区、势力、关系、战争、条约、事件、分舵（`x.br`）、战报（`x.ww.wr`）、恩怨与叛离（每 20 天最多 1 次、每 60 天最多 2 次、弟子 ≥4 才触发、最强弟子不叛离）、支援任务、规则天道攻势。
+- `world.sanitize` 的校验要一起移植（2a 只是原样保存 world）。
+- 对照方法同 2b；world 里还有 `Math.random`（world-core 3 处、world-ext 3、world-map 5、world-ui 2、world-war 1），先排查哪些是逻辑、哪些是渲染。
+
+### 2e 接界面
+- 状态栏真实数值、点建筑弹面板（升级/拆除/丹方/律令）、弟子列表、随机事件弹窗（2b 只做了抽事件）、灵光拾取。
+- 可点选的建筑要从合并网格里拆成单独节点，draw call 会增加——如实报告，大地图仍要保持合批。
+
+### 阶段 3：AI 与 Android 插件
+- KeyVault、AiHttp（流式、取消、`urlCheck()` 拦公网明文）、白名单 `act()` / `TD_POLICY` / `schemaLines`。需要 Gradle 构建（Godot Android 插件），这时 targetSdk 才能改回 35。
+- 真实 API Key 要向所有者申请，**不进代码、存档、报告、Git**。
+
+### 阶段 4：旧档迁移与出正式包
+- 手机上读 WebView 里的旧存档（localStorage 在 app 数据目录下的 LevelDB；思路：插件里开一个不可见 WebView 读出 JSON → 交给 `SaveData.parse`；已有 `LegacyReader.java` 可参考）。
+- 改回正式包名 `com.fukong.xianmen`，versionCode ≥ 21，release 签名，覆盖安装 v6.9.6 后能读到存档。
+
+## 四、环境上的坑（重要）
+1. **沙箱实际只有 8 GB 内存、4 核 CPU**（cgroup 限制；`free` / `nproc` 看到的 188 GB / 48 核是宿主机）。Full LTO 链接会卡在内存上限，曾把沙箱连接服务挤崩，**不要再开 lto=full**；并行编译用 `-j6` 以内。Thin LTO 可能再省 1–3 MB，未试。
+2. **磁盘只剩约 1.4 GB**（10 GB 根分区）。可清理：`~/godot/Godot_v4.7.2-stable_export_templates.tpz`（1.2 GB，模板已解压）、`~/godot/Godot_v4.7.2-stable_linux.x86_64.zip`、`~/godot-src/godot-4.7.2-stable.tar.xz`、`~/fukong-godot-probe`、`~/godot-src/.../bin/obj`。**删除前要征得所有者同意。**
+3. **单次命令超过约 60 秒会超时**：导出、渲染、对照都用 `setsid nohup … &` 放后台，写日志，再轮询（`tools/*.sh` 都是这样写的）。
+4. 通过连接器传带中文括号「（）」的 heredoc 会被外层 `/bin/sh` 当语法错误；改用 base64 传脚本。
+5. Godot 不支持 `EXT_meshopt_compression`：新模型先跑 `NODE_PATH=~/art-assets/node_modules node tools/decompress_glb.cjs <源> <目标>`；导入后要打开 `vertex_color_use_as_albedo`（`Prefab.shared` 已处理）。
+6. 精简模板关了 brotli：字体用 ttf，不要用 woff2。
+7. 截图目录、build 目录有 `.gdignore`，不然会被打进 APK（v0.1.0 曾因此从 22.9 MB 涨到 27.4 MB）。
+8. 软件渲染：`VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run … --rendering-driver vulkan --rendering-method mobile`；无头模式统计 draw call 恒为 0，必须走 Xvfb。软件渲染的画面（近景发糊）和帧率**不代表真机**。
+9. Playwright 在 `~/pwenv`（`~/pwenv/bin/python`），Chromium 已装。对照时 three.js 建渲染对象会消耗 `Math.random`（UUID），`tools/sim_js.py` 已按调用栈分流，新增对照时保留这个处理。
+10. JS 读档会把建筑等级重置为 1，`sim_js.py` 读档后补回等级，保证两边起点一致。
+11. GDScript 4.7 对 `:=` 推断很严格：从 Dictionary 取值的变量要写明类型（`var c: float = …`）。
+
+## 五、交付要求（每批都适用）
+- 一次只做一个批次，结束时：Git 提交、写 `reports-<批次>.md`（改动、逐项测试结果、未验证项）、复制到 `~/mcp_out`。
+- 逻辑批次必须和 three.js v6.9.6 逐 tick 对照通过；对不上要定位第一处差异，不能放宽误差了事。
+- 出 APK 时：用 `tools/export.sh`，核对证书 SHA-256 = `2a32a3e3a5ab41828734fc05a9c786792b37cf1106b296a14304ea7e80138909`、包名、权限只有 INTERNET + VIBRATE、体积 ≤ 30 MB；不一致就停下来报告。
+- 签名文件、密码、API Key 不进聊天、日志、截图、Git。
+- 删除文件、覆盖签名、改存档格式、强推 Git 之前先征得所有者同意。
+- 每份报告都写清楚：没在真机或模拟器上运行过。
+
+## 六、需要所有者参与
+1. 真机测试设备（样机启动、帧率、触控、近景发糊是否只是软件渲染问题）。
+2. 清理磁盘的许可（见四-2）。
+3. 阶段 3 的真实 API Key。
+4. 音乐风格（任务 4-5，已暂停）。
