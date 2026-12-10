@@ -43,7 +43,7 @@ var FAC=[
 var CAMP_REL={zheng:{zheng:30,mo:-60,yao:-20,fan:20,shang:10,san:0},mo:{zheng:-60,mo:10,yao:0,fan:-30,shang:0,san:-10},yao:{zheng:-20,mo:0,yao:15,fan:-25,shang:-5,san:0},
   fan:{zheng:20,mo:-30,yao:-25,fan:0,shang:15,san:0},shang:{zheng:10,mo:0,yao:-5,fan:15,shang:0,san:5},san:{zheng:0,mo:-10,yao:0,fan:0,shang:5,san:0}};
 var PREL0={zheng:10,mo:-20,yao:-5,fan:10,shang:15,san:5};
-var MKIND={trade:{n:'跑商',ic:'💰'},train:{n:'历练',ic:'⚔️'},explore:{n:'探秘境',ic:'🌀'},garrison:{n:'驻守灵脉',ic:'💠'},envoy:{n:'出使',ic:'📜'},hostage:{n:'为质',ic:'🤝'}};
+var MKIND={trade:{n:'跑商',ic:'💰'},train:{n:'历练',ic:'⚔️'},explore:{n:'探秘境',ic:'🌀'},garrison:{n:'驻守灵脉',ic:'💠'},envoy:{n:'出使',ic:'📜'},hostage:{n:'为质',ic:'🤝'},support:{n:'支援盟友',ic:'🛡️'}};
 var AUC_ITEMS=[
  {id:'jian',n:'《太虚剑经》残卷',d:'全宗修炼速度永久 +10%',base:900,acts:[['player.buff',{k:'cult',amt:10,days:0}]]},
  {id:'zhen',n:'玄冰护山阵图',d:'宗门守御（势力战力）永久 +25',base:800,acts:[['player.buff',{k:'def',amt:25,days:0}]]},
@@ -241,6 +241,8 @@ function ruleFactionMoves(){var out=[];
     var bp=PREL0[F.camp];if(f.rel.P<bp-10&&rnd()<0.3)out.push(['faction.relation',{a:i,b:'P',delta:1}]);
   });
   // 背刺：狡诈/好战的盟友在玩家势弱时可能背盟（规则事件里处理）
+  /* v6.9.5 扩展：规则天道的追加动作（world-war.js：对交战中的玩家发起攻势），同样只经 act() 白名单 */
+  (X.ruleExtra||[]).forEach(function(f){try{out=out.concat(f()||[])}catch(e){console.warn('[天道] 追加规则失败',e&&e.message)}});
   return out}
 
 /* ================= 世界推进 ================= */

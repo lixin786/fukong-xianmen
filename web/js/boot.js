@@ -19,7 +19,7 @@ function get(url){return fetch(url).then(function(r){if(!r.ok)throw new Error(ur
 Promise.all(names.map(function(k){return get(F.glb[k]).then(function(b){A.glb[k]=b},function(e){console.warn('GLB 载入失败，改用程序化模型：'+k)})})).then(function(){
   window.__bootGlbMs=Math.round(performance.now()-t0);
   /* v6.4：先载入大世界模块（只注册钩子，不依赖宗门），再载入宗门主程序 */
-  var Q=['js/world-core.js','js/world-map.js','js/world-ui.js','js/world-ext.js','js/ai.js','js/ai-ui.js','js/cc0-char.js','js/game.js','js/elders.js','js/release-features.js'];
+  var Q=['js/world-core.js','js/world-map.js','js/world-ui.js','js/world-ext.js','js/world-war.js','js/ai.js','js/ai-ui.js','js/cc0-char.js','js/game.js','js/elders.js','js/release-features.js'];
   (function next(){var f=Q.shift();if(!f)return;var s=document.createElement('script');s.src=f;s.onload=next;s.onerror=function(){if(f==='js/game.js')fail('游戏脚本载入失败，请重启应用');else{console.error('大世界模块载入失败：'+f);next()}};document.body.appendChild(s)})();
 });
 })();

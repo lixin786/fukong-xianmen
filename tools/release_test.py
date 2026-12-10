@@ -181,6 +181,61 @@ with sync_playwright() as p:
     G("window.__release.settings()"); G("window.__game.back()")
     ok('back_closes_panel', G("document.getElementById('modal').style.display") != 'flex')
 
+    # 16 v6.9.5 任务 2：恩怨与叛离（触发 + 上限）、任务经历写入小传、战报、支援盟友、规则天道攻势
+    boot(); close()
+    ok('war_menu_button', G("!!document.getElementById('bRfWar')&&!!window.__XWI.WAR"))
+    r = G("""(()=>{const X=window.__XWI,E=X.EXT,WR=X.WAR,S=window.__game.S,g=window.__game;while(S.disciples.length<6)g.addDisciple(true);
+      S.disciples.forEach(d=>{d.away=false;d.secl=0});S.disciples[0].realm=3;const a=S.disciples[4],b=S.disciples[5];
+      [40,40,40].forEach(v=>X.act('disciple.grudge',{a:a.seed,b:b.seed,delta:v},'event'));const g0=E.profile(a).bonds.filter(x=>x.k==='宿敌')[0];
+      const R0=Math.random;Math.random=()=>0.01;X.W().evq.length=0;WR.grudgeDaily();Math.random=R0;
+      const ev=X.W().evq.filter(e=>e.id==='d_rift')[0];if(!ev)return {err:'no rift',g0};const leaver=window.__XWI.EXT._p.dBySeed(ev.data.s).name;const n0=S.disciples.length;
+      const res=X.resolveEvent(ev.uid,2);const gone=n0-S.disciples.length;const prof=X.W().x.prof;const lp=Object.values(prof).find(p=>p.n===leaver);
+      const other=S.disciples[2];const blk=WR.defectBlock(other.seed);const again=X.act('disciple.defect',{s:other.seed,mode:'leave'},'event').ok;
+      /* 冷却过后还能再走一人，但 60 日内最多 2 人 */
+      const st=WR.state();st.dfl=[X.day()-25];const third=X.act('disciple.defect',{s:other.seed,mode:'leave'},'event').ok;
+      st.dfl=[X.day()-50,X.day()-25];const cap=WR.defectBlock(S.disciples[2].seed);
+      /* 最强弟子不会走；宗门不足 4 人不会走 */
+      st.dfl=[];const top=WR.defectBlock(S.disciples[0].seed);
+      return {g:g0&&g0.g,rift:!!ev,res:res.ok,gone,left:!!(lp&&lp.left),lhist:lp?lp.h.slice(-1)[0]:'',blk,again,third,cap,top,lim:WR.limits}})()""")
+    ok('defect_trigger', r.get('g') == 100 and r.get('rift') and r.get('res') and r.get('gone') == 1 and r.get('left') and ('出走' in r.get('lhist', '') or '投奔' in r.get('lhist', '')), r)
+    ok('defect_limits', r.get('blk') and r.get('again') is False and r.get('third') is True and r.get('cap') == '叛离已达上限' and r.get('top') == '宗门最强弟子不会叛离', r)
+    r = G("""(()=>{const X=window.__XWI,E=X.EXT,S=window.__game.S;S.disciples.forEach(d=>{d.away=false;d.secl=0});const d=S.disciples[1];X.W().evq.length=0;
+      const ok1=X.dispatch('train',0,{seed:d.seed}).ok;for(let i=0;i<6;i++)X.missionsStep(5);
+      const d2=S.disciples[0];S.res.stone=5000;const ok2=X.dispatch('trade',0,{seed:d2.seed,good:'herb',qty:15}).ok||X.dispatch('trade',2,{seed:d2.seed,good:'herb',qty:15}).ok;for(let i=0;i<6;i++)X.missionsStep(5);
+      return {ok1,ok2,h1:E.profile(d).hist.slice(-1)[0]||'',h2:E.profile(d2).hist.slice(-1)[0]||''}})()""")
+    ok('mission_bio', r['ok1'] and '历练于' in r['h1'] and (not r['ok2'] or '跑商至' in r['h2']), r)
+    r = G("""(()=>{const X=window.__XWI,E=X.EXT,S=window.__game.S,ds=S.disciples;ds.forEach(d=>{d.away=false});X.W().evq.length=0;
+      const ev=X.queueEvent('d_quarrel');const n=ev.ch.length;const res=X.resolveEvent(ev.uid,0);const A=E._p.dBySeed(ev.data.a),B=E._p.dBySeed(ev.data.b);
+      const bd=A&&B?E.profile(B).bonds.find(x=>x.name===A.name):null;return {n,res:res.ok,bond:bd}})()""")
+    ok('quarrel_makes_grudge', r['n'] == 3 and r['res'] and bool(r['bond']) and ((r['bond'].get('g') or 0) > 0 or r['bond']['k'] != '宿敌'), r)
+    r = G("""(()=>{const X=window.__XWI,WR=X.WAR,W=X.W(),S=window.__game.S;S.disciples.forEach(d=>{d.away=false;d.secl=0});W.wars.length=0;W.treaties.length=0;W.missions.length=0;
+      const f=0,e=1;const rr=W.regions.find(r=>!X.REG[r.id].home&&r.own!=='P'&&r.own!==f);rr.own=e;X.act('faction.ally',{a:'P',b:f},'player');X.act('faction.declare_war',{a:f,b:e},'rules');
+      const w=X.warOf(f,e);w.score=(w.a===f?1:-1)*6;const hr=W.regions.find(r=>r.own===f);const no=X.canKind('support',W.regions.find(r=>r.own===2).id);
+      const d=S.disciples[1];const m=X.dispatch('support',hr.id,{seed:d.seed});if(m.err)return {err:m.err};const mm=m.m;mm.ph='stay';mm.p=1;
+      const R0=Math.random;Math.random=()=>0.01;const s0=(w.a===f?1:-1)*w.score;w.score=0;X.worldTick();X.worldTick();X.worldTick();X.worldTick();const wins=mm.wins;
+      const w2=X.warOf(f,e);if(w2){w2.score=(w2.a===f?1:-1)*6;WR.supportStep(mm)}Math.random=R0;
+      const rep=WR.report();const ar=rep.active.concat(rep.past).find(x=>(x.a===f&&x.b===e)||(x.a===e&&x.b===f));
+      return {no,k:mm.k,s0,own:rr.own,took:mm.took,wins,lg:ar?ar.lg.map(x=>x.t):[]}})()""")
+    ok('support_ally_flow', r.get('no') == '只能支援盟友' and r.get('s0') == 6 and r.get('own') == 0 and r.get('took') and r.get('wins', 0) >= 1 and any('助阵' in t for t in r.get('lg', [])), r)
+    r = G("""(()=>{const X=window.__XWI,E=X.EXT,W=X.W();const R0=Math.random;const run=(prot)=>{E.setProtect(prot);W.wars.length=0;W.treaties.length=0;
+        const tr=W.regions.find(r=>!X.REG[r.id].home&&r.own!==0&&r.id!==1);const e2=2;tr.own='P';X.act('faction.declare_war',{a:e2,b:'P'},'rules');W.fac[e2].pow=500;W.fac[e2].alive=true;
+        let n=0,took=false;Math.random=()=>0.01;for(let i=0;i<8&&!took;i++){const as=X.Providers.rules.decide({}).actions.filter(a=>a[0]==='war.assault');n+=as.length;X.runActs(as,'rules');took=tr.own!=='P'}
+        Math.random=R0;const own=tr.own;tr.own=-1;return {n,took,own}};
+      const off=run(false),on=run(true);return {off,on}})()""")
+    ok('rules_ai_assault_takes_land', r['off']['n'] >= 1 and r['off']['took'] and r['off']['own'] == 2, r['off'])
+    ok('rules_ai_assault_protect', r['on']['n'] >= 1 and not r['on']['took'], r['on'])
+    r = G("""(()=>{const A=window.__AI;return ['disciple.grudge','disciple.defect','war.support','war.assault'].map(n=>A.policy(n,{},{}).err||'ALLOWED')})()""")
+    ok('war_actions_not_llm', all(x != 'ALLOWED' for x in r), r)
+    G("window.__release.warReport()"); pg.wait_for_timeout(200)
+    r = G("({t:document.querySelector('#mbox h2').textContent,cards:document.querySelectorAll('#mbox .rfwar').length,small:[...document.querySelectorAll('#mbox .rfp .btn')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height<43}).length})")
+    ok('war_report_panel', '战报' in r['t'] and r['cards'] >= 1 and r['small'] == 0, r)
+    pg.screenshot(path=f'{out}/r_war_report.png'); close()
+    G("window.__game.save(true)")
+    pg.goto(url.rsplit('/', 1)[0] + '/css/game.css'); pg.goto(url); pg.wait_for_function('window.__ready && window.__release && window.__XWI.W()', timeout=120000); pg.wait_for_timeout(800)
+    r = G("(()=>{const s=window.__XWI.WAR.state();return {dfl:s.dfl.length,left:Object.keys(s.left).length,lg:window.__XWI.W().wars.reduce((a,w)=>a+(w.lg||[]).length,0)+s.wr.length}})()")
+    ok('war_state_persisted', r['left'] >= 1 and r['lg'] >= 1, r)
+    close()
+
     # 15 v1 旧存档：升级为 v4，自动补齐 W.x，宗门数据不变
     boot(pre=f"localStorage.setItem('xianxia-floating-sect-v1',{json.dumps(V1)})")
     r = G("(()=>{const g=window.__game,x=window.__XWI.EXT.ensure();g.save(true);const sv=JSON.parse(localStorage.getItem('xianxia-floating-sect-v1'));return {v:sv.v,x:!!(sv.world&&sv.world.x),b:g.S.buildings.length,d:g.S.disciples.length}})()")

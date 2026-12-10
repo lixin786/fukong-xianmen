@@ -371,3 +371,9 @@ body.world #rfConsent{display:none}
   body.mob #modal{align-items:center}
   #rfConsent{left:auto;right:8px;width:min(420px,50vw);bottom:calc(84px + var(--sab))}
 }
+
+/* v6.9.5 战报 */
+.rfbad{color:#ff8f7a}body.rf-color .rfbad{color:#ffb000}
+.rfspark{display:block;width:100%;height:60px;margin:6px 0;background:rgba(0,0,0,.2);border-radius:8px}.rfspark polyline{fill:none;stroke:#ffd86b;stroke-width:2;vector-effect:non-scaling-stroke}.rfspark .z{stroke:rgba(255,255,255,.25);stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+body.rf-color .rfspark polyline{stroke:#7fd4ff}
+body.mob .rfp .rfbtns .btn,.rfp .rfbtns .btn{min-height:44px}

@@ -83,9 +83,25 @@ function roster(){var E=EXT();if(!E||!W())return;var ds=S().disciples,h='<div cl
   ds.forEach(function(d,i){var p=E.profile(d);h+='<div class="rfrow"><div><b>'+esc(p.name)+'</b> · '+esc(p.realm)+' · '+esc(p.pers)+' · '+esc(p.orig)+(p.away?' · 外出':'')+(p.secl?' · 闭关':'')+'</div><div class="rfbtns">'+bt('see:'+i,'档案')+'</div></div>'});
   panel('👥 弟子档案',h+'</div>',{see:function(i){var d=S().disciples[+i];if(!d)return;var p=E.profile(d);
     var hh='<p><b>'+esc(p.name)+'</b> · '+esc(p.realm)+' · 战力 '+p.pow+'</p><p>性格：'+esc(p.pers)+'　出身：'+esc(p.orig)+'</p><p>志向：'+esc(p.asp)+'</p>'+(p.mentor?'<p>师承：'+esc(p.mentor)+'</p>':'')+
-      '<h4>羁绊</h4>'+(p.bonds.length?p.bonds.map(function(b){return '<p>'+esc(b.k)+' · '+esc(b.name)+'（'+b.v+'）</p>'}).join(''):'<p class="rfn">尚无羁绊。弟子同在宗门时会逐渐结识，知己与道侣同修可加快修为。</p>')+
+      '<h4>羁绊</h4>'+(p.bonds.length?p.bonds.map(function(b){return '<p>'+esc(b.k)+' · '+esc(b.name)+'（'+b.v+'）'+(b.g!=null?' · <b class="'+(b.g>=60?'rfbad':'')+'">怨气 '+b.g+'</b>':'')+'</p>'}).join(''):'<p class="rfn">尚无羁绊。弟子同在宗门时会逐渐结识，知己与道侣同修可加快修为。</p>')+
       '<h4>经历</h4>'+(p.hist.length?'<pre class="rflog">'+esc(p.hist.join('\n'))+'</pre>':'<p class="rfn">还没有值得记下的经历。</p>');
     panel('📜 '+esc(p.name),hh+'<div class="rfbtns">'+bt('back','‹ 返回名单')+'</div>',{back:roster})}})}
+
+/* ================= v6.9.5 战报：每场战争的交锋记录与战局走势 ================= */
+function spark(tr){if(!tr||tr.length<2)return '<p class="rfn">战局走势：开战不足两日，暂无曲线。</p>';var n=tr.length,mx=Math.max(8,Math.max.apply(null,tr.map(Math.abs))),W0=300,H0=60;
+  var pts=tr.map(function(v,i){return (i/(n-1)*W0).toFixed(1)+','+(H0/2-v/mx*(H0/2-4)).toFixed(1)}).join(' ');
+  return '<svg class="rfspark" viewBox="0 0 '+W0+' '+H0+'" preserveAspectRatio="none" role="img" aria-label="战局走势"><line x1="0" y1="'+H0/2+'" x2="'+W0+'" y2="'+H0/2+'" class="z"/><polyline points="'+pts+'"/></svg>'}
+function warCard(w,full){var s=w.score,lead=s===0?'势均力敌':esc(w.lead)+'占优 '+Math.abs(s);
+  var tag=w.mine===0?'<b class="rfbad">本宗</b> · ':w.mine===1?'<b class="rfok">盟友</b> · ':'';
+  var lg=(full?w.lg:w.lg.slice(-4)).map(function(e){return '第'+e.d+'日 '+e.t}).join('\n');
+  return '<div class="rfrow rfwar"><div style="width:100%"><b>'+esc(w.an)+' ⚔ '+esc(w.bn)+'</b><br><small>'+tag+'第 '+w.since+' 日开战'+(w.end?' · 第 '+w.end+' 日结束（'+esc(w.why)+'）':' · 战局：'+lead)+'</small>'+
+    spark(w.tr)+(lg?'<pre class="rflog">'+esc(lg)+'</pre>':'')+'</div>'+(full?'':'<div class="rfbtns">'+bt('see:'+w.id,'详情')+'</div>')+'</div>'}
+function warReport(){var Wr=X&&X.WAR;if(!Wr||!W()){toast('大世界尚未载入');return}var r=Wr.report(),h='';
+  h+='<p class="rfn">战局为正表示左方占优；到 ±8 时占优一方可能夺下对方领地。盟友交战时，可在大地图点盟友的州域派弟子「🛡️ 支援盟友」。</p>';
+  h+='<h4>进行中（'+r.active.length+'）</h4>'+(r.active.length?'<div class="rflist">'+r.active.map(function(w){return warCard(w)}).join('')+'</div>':'<p class="rfn">九州暂无战事。</p>');
+  if(r.past.length)h+='<h4>已结束</h4><div class="rflist">'+r.past.map(function(w){return warCard(w)}).join('')+'</div>';
+  var all=r.active.concat(r.past);
+  panel('⚔️ 战报',h,{see:function(id){var w=all.filter(function(q){return String(q.id)===id})[0];if(!w)return;panel('⚔️ '+esc(w.an)+' ⚔ '+esc(w.bn),warCard(w,true)+'<div class="rfbtns">'+bt('back','‹ 返回战报')+'</div>',{back:warReport})}})}
 
 /* ================= 成就与图鉴 ================= */
 function catalogue(tab){var E=EXT();if(!E||!W())return;tab=tab||'ach';var h='<div class="rftabs">'+[['ach','🎖️ 成就'],['bld','🏯 建筑'],['ev','📖 奇遇'],['trs','💎 珍宝']].map(function(t){return bt('tab:'+t[0],t[1],tab===t[0]?'primary':'')}).join('')+'</div>';
@@ -152,8 +168,8 @@ function consentCheck(){var c=load(CONSENT_KEY,null);if(c&&c.v>=CONSENT_VER)retu
 function mount(){var side=$('side');if(!side)return;var ref=$('bIO')||null;
   function add(id,txt,fn){if($(id))return;var b=document.createElement('button');b.className='btn';b.id=id;b.textContent=txt;b.onclick=function(){side.classList.remove('open');fn()};if(ref)side.insertBefore(b,ref);else side.appendChild(b)}
   var hd=document.createElement('div');hd.className='sgrp';hd.textContent='九州霸业';if(ref)side.insertBefore(hd,ref);else side.appendChild(hd);
-  add('bRfDom','🏯 领地与附庸',dominion);add('bRfExp','🌀 秘境远征',expedition);add('bRfTour','🏆 宗门大比',tourney);add('bRfRoster','👥 弟子档案',roster);add('bRfCat','📚 成就与图鉴',catalogue);
+  add('bRfDom','🏯 领地与附庸',dominion);add('bRfExp','🌀 秘境远征',expedition);add('bRfTour','🏆 宗门大比',tourney);add('bRfWar','⚔️ 战报',warReport);add('bRfRoster','👥 弟子档案',roster);add('bRfCat','📚 成就与图鉴',catalogue);
   add('bRfSlot','🗂️ 存档位',slots);add('bRfSet','⚙️ 设置',settings)}
 mount();bootOffline();consentCheck();
-window.__release={settings:settings,dominion:dominion,expedition:expedition,tourney:tourney,roster:roster,catalogue:catalogue,slots:slots,errlog:errlog,privacy:privacy,offlineSettle:offlineSettle,get set(){return Object.assign({},set)}};
+window.__release={settings:settings,dominion:dominion,warReport:warReport,expedition:expedition,tourney:tourney,roster:roster,catalogue:catalogue,slots:slots,errlog:errlog,privacy:privacy,offlineSettle:offlineSettle,get set(){return Object.assign({},set)}};
 })();

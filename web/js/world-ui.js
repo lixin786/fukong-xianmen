@@ -95,7 +95,7 @@ ui.region=function(r,md){var w=W(),R=w.regions[r],D=REG[r];acts={};var o=R.own;
     '<p class="wnote">'+D.sites.map(function(s){return X.SITE[s].ic+X.SITE[s].n}).join('　')+'<br>特产：'+D.prod.map(function(g){return GOODS[g].n}).join('、')+'　紧缺：'+D.dem.map(function(g){return GOODS[g].n}).join('、')+'</p>';
   h+='<table class="wt"><tr><th>货物</th><th>此地价</th><th>豫州价</th></tr>'+GK.map(function(g){var p=X.price(r,g),hp=X.price(4,g);return '<tr><td>'+GOODS[g].ic+GOODS[g].n+'</td><td class="'+(p>hp*1.2?'up':p<hp*0.8?'dn':'')+'">'+p+'</td><td>'+hp+'</td></tr>'}).join('')+'</table>';
   if(D.home)h+='<div class="wgrid">'+btn('🏯 回到宗门',function(){X.exit()},'primary')+btn('💰 本宗坊市',function(){ui.market('p')})+btn('💠 派弟子驻守本州灵脉',function(){ui.pick('garrison',4)},'',!!X.canKind('garrison',4))+'</div>';
-  else{h+='<div class="wgrid">';['trade','train','explore','garrison','envoy','hostage'].forEach(function(k){var why=X.canKind(k,r);if(k==='hostage'&&(typeof o!=='number'||o<0))return;if(k==='envoy'&&(typeof o!=='number'||o<0))return;
+  else{h+='<div class="wgrid">';['trade','train','explore','garrison','envoy','hostage','support'].forEach(function(k){var why=X.canKind(k,r);if(k==='hostage'&&(typeof o!=='number'||o<0))return;if(k==='support'&&(typeof o!=='number'||o<0||!X.treaty('ally','P',o)))return;if(k==='envoy'&&(typeof o!=='number'||o<0))return;
       h+=btn(X.MKIND[k].ic+' '+X.MKIND[k].n+'<small>'+(why||('单程约 '+X.oneWay(r).toFixed(1)+' 天'))+'</small>',function(){ui.pick(k,r)},'',!!why)});
     if(typeof o==='number'&&o>=0)h+=btn('🏛️ '+FAC[o].name+'外交',function(){ui.fac(o)});h+='</div>'}
   if(D.sites.indexOf('black')>=0){h+='<h4>🕯️ 黑市（飞剑传书交易，可能被骗，沾染恶业）</h4><div class="wgrid">';X.blackOffers(r).forEach(function(b,k){h+=btn(b.n+'<small>'+b.cost+' 灵石 · 被骗 '+Math.round(b.risk*100)+'% · 恶业 '+(-b.karma)+'</small>',function(){var res=X.blackBuy(r,k);if(res.err){toast(res.err);return}toast(res.txt,{now:true,dur:3500});ui.region(r,'r')},'',S().res.stone<b.cost)});h+='</div>'}
@@ -106,7 +106,7 @@ ui.region=function(r,md){var w=W(),R=w.regions[r],D=REG[r];acts={};var o=R.own;
 var pickSel={seed:null,good:null,qty:0};
 ui.pick=function(k,r,md){var w=W();acts={};if(md!=='r')pickSel={seed:null,good:null,qty:0};var free=X.freeDisciples();
   if(pickSel.seed==null&&free[0])pickSel.seed=free[0].seed;
-  var h='<p>目的地：<b>'+REG[r].name+'</b> · 单程约 '+X.oneWay(r).toFixed(1)+' 天'+({train:' · 停留 1 天，修为大进',explore:' · 收获灵石、妖丹、符箓，可能负伤',garrison:' · 长驻，每 1/4 天产出 12 灵石 + 6 灵气，随时可召回',envoy:' · 抵达后好感 +9~15',hostage:' · 为质 20 日，双方互不攻伐，好感 +25',trade:' · 在豫州进货，到地卖出'}[k]||'')+'</p>';
+  var h='<p>目的地：<b>'+REG[r].name+'</b> · 单程约 '+X.oneWay(r).toFixed(1)+' 天'+({train:' · 停留 1 天，修为大进',explore:' · 收获灵石、妖丹、符箓，可能负伤',garrison:' · 长驻，每 1/4 天产出 12 灵石 + 6 灵气，随时可召回',envoy:' · 抵达后好感 +9~15',hostage:' · 为质 20 日，双方互不攻伐，好感 +25',support:' · 停留 3 日，每日助阵一次，胜负计入盟友战局；战局 ≥8 时盟友夺下敌方领地',trade:' · 在豫州进货，到地卖出'}[k]||'')+'</p>';
   if(!free.length)h+='<p class="kb">没有空闲弟子（外出、闭关中的弟子不能派遣）。回宗门招募更多弟子吧。</p>';
   else{h+='<h4>选择弟子</h4><div class="wgrid dl">';free.forEach(function(d){h+=btn(d.name+'<small>'+G().stageText(d)+'</small>',function(){pickSel.seed=d.seed;ui.pick(k,r,'r')},pickSel.seed===d.seed?'sel':'')});h+='</div>'}
   var est=null;
@@ -147,7 +147,7 @@ ui.market=function(md){var w=W();acts={};
   var sc=md==='r'?$('wsB').scrollTop:0;open('💰 坊市',h,ui.market,md||'n');if(sc)$('wsB').scrollTop=sc};
 
 /* ---------- 编年史 ---------- */
-ui.chron=function(md){var w=W();acts={};var h='<div class="wgrid">'+btn('🖋️ 史官卷<small>'+w.ai.annals.length+' 篇</small>',function(){window.__AIUI&&window.__AIUI.annals()})+btn('🔮 天道推演<small>'+w.ai.reports.length+' 条记录</small>',function(){window.__AIUI&&window.__AIUI.reports()})+'</div><p class="wnote">下面是逐日流水；史官会定期把它撰成篇章。</p><div class="chr">'+w.chron.slice().reverse().slice(0,80).map(function(c){return '<p><b>第'+c.d+'天</b>　'+esc(c.t)+'</p>'}).join('')+'</div>';open('📜 九州编年史',h,ui.chron,md||'n')};
+ui.chron=function(md){var w=W();acts={};var h='<div class="wgrid">'+btn('🖋️ 史官卷<small>'+w.ai.annals.length+' 篇</small>',function(){window.__AIUI&&window.__AIUI.annals()})+btn('🔮 天道推演<small>'+w.ai.reports.length+' 条记录</small>',function(){window.__AIUI&&window.__AIUI.reports()})+btn('⚔️ 战报<small>'+w.wars.length+' 场战事</small>',function(){window.__release&&window.__release.warReport()})+'</div><p class="wnote">下面是逐日流水；史官会定期把它撰成篇章。</p><div class="chr">'+w.chron.slice().reverse().slice(0,80).map(function(c){return '<p><b>第'+c.d+'天</b>　'+esc(c.t)+'</p>'}).join('')+'</div>';open('📜 九州编年史',h,ui.chron,md||'n')};
 
 /* ---------- 事件 ---------- */
 function showEvent(force){var w=W(),ev=w.evq[0];if(!ev)return false;var b=X.evBody(ev);

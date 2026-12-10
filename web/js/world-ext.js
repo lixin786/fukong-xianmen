@@ -112,8 +112,8 @@ function bondsDaily(){var s=S(),ds=s.disciples.filter(function(d){return !d.away
     if(!o){if(!s.disciples.some(function(q){return dKey(q)===k}))delete p.b[k];return}
     var need=G().XP_NEED[d.realm]||1,m=p.b[k].k==='daolv'?0.012:p.b[k].k==='suidi'?0.006:0.008;d.xp=Math.min(need,d.xp+need*m);p.b[k].v=Math.min(100,p.b[k].v+1)})});
   /* 清理已不在宗门的档案（陨落者保留 30 天） */
-  Object.keys(x.prof).forEach(function(k){var p=x.prof[k];if(p.fallen){if(day()-p.fallen>30)delete x.prof[k];return}if(!s.disciples.some(function(q){return dKey(q)===k}))delete x.prof[k]})}
-function profileView(d){var p=profile(d),s=S(),bs=Object.keys(p.b).map(function(k){var o=s.disciples.filter(function(q){return dKey(q)===k})[0];return o?{name:o.name,k:BOND[p.b[k].k],v:p.b[k].v}:null}).filter(Boolean);
+  Object.keys(x.prof).forEach(function(k){var p=x.prof[k];if(p.fallen||p.left){if(day()-(p.fallen||p.left.d)>30)delete x.prof[k];return}if(!s.disciples.some(function(q){return dKey(q)===k}))delete x.prof[k]})}
+function profileView(d){var p=profile(d),s=S(),bs=Object.keys(p.b).map(function(k){var o=s.disciples.filter(function(q){return dKey(q)===k})[0];return o?{name:o.name,k:BOND[p.b[k].k],v:p.b[k].v,g:p.b[k].k==='suidi'?Math.round(p.b[k].g||0):null}:null}).filter(Boolean);
   var m=p.m?s.disciples.filter(function(q){return dKey(q)===p.m})[0]:null;
   return {name:d.name,realm:G().REALMS[d.realm],pers:p.p,orig:p.o,asp:p.a,mentor:m?m.name:'',bonds:bs,hist:p.h.slice(),pow:Math.round(dPow(d)),away:!!d.away,secl:d.secl>0}}
 
@@ -379,5 +379,5 @@ X.EXT={ensure:ensure,regionInfo:regionInfo,regions:function(){return REG.map(fun
   tourNow:function(){ensure().tour.next=day();tourneyDaily()},visitNow:function(){ensure().visit.next=day();visitDaily()},scriptNow:function(){ensure().sc.next=day();scriptDaily()},
   script:function(){var x=ensure();return {id:x.sc.id,name:x.sc.id?SCRIPTS[x.sc.id].n:'',stage:x.sc.stage,next:x.sc.next,done:x.sc.done.slice()}},
   expStart:expStart,expState:expState,expChoose:expChoose,expRetreat:function(){return expReturn(false)},
-  seen:function(){return Object.assign({},ensure().seen)},daily:function(){ensure().lastDay=-1;X.worldTick()},map:MAP,BR_COST:BR_COST,SIEGE_COST:SIEGE_COST};
+  seen:function(){return Object.assign({},ensure().seen)},_p:{profile:profile,addHist:addHist,dKey:dKey,dBySeed:dBySeed,pScore:pScore,dPow:dPow,BOND:BOND,chance:chance,homeOf:homeOf},daily:function(){ensure().lastDay=-1;X.worldTick()},map:MAP,BR_COST:BR_COST,SIEGE_COST:SIEGE_COST};
 })();

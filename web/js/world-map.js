@@ -26,6 +26,7 @@ function canKind(k,r){var w=W(),R=w.regions[r],sites=REG[r].sites;
   if(k==='explore')return sites.indexOf('secret')<0?'此地没有秘境':'';
   if(k==='garrison'){if(sites.indexOf('vein')<0)return '此地没有灵脉';if(W().missions.some(function(m){return m.k==='garrison'&&m.r===r}))return '已有弟子驻守';if(R.own!=='P'&&R.own!==-1&&X.warOf('P',R.own))return '交战中无法驻守';return ''}
   if(k==='envoy'||k==='hostage'){if(typeof R.own!=='number'||R.own<0)return '此地没有可出使的势力';if(!w.fac[R.own].alive)return '该势力已名存实亡';if(X.warOf('P',R.own)&&k==='hostage')return '交战中无法互换质子';if(k==='hostage'&&X.rel(R.own,'P')<20)return '好感需 ≥20 才肯交换质子';if(k==='hostage'&&X.treaty('hostage','P',R.own))return '质子尚在';return ''}
+  if(k==='support')return X.canSupport?X.canSupport(r):'未知任务';
   return '未知任务'}
 X.canKind=canKind;
 function tradeEst(r,g,qty){var cost=GOODS[g].res?X.quote(4,g,qty,true):X.quote(4,g,qty,false);var rev=X.quote(r,g,qty,true);return {cost:cost,rev:rev,profit:rev-cost}}
@@ -40,16 +41,17 @@ function dispatch(k,r,o){o=o||{};var w=W(),why=canKind(k,r);if(why)return {err:w
     m.good=g;m.qty=q;m.st=0.15}
   else if(k==='train')m.st=1;else if(k==='explore')m.st=0.8;else if(k==='garrison')m.st=1e9;else if(k==='envoy'){m.st=0.3;m.f=w.regions[r].own}
   else if(k==='hostage'){m.st=20;m.f=w.regions[r].own}
+  else if(k==='support'&&X.onSupportDispatch){var e0=X.onSupportDispatch(m);if(e0)return {err:e0}}
   w.missions.push(m);setAway(d,true);
   return {ok:true,m:m}}
 X.dispatch=dispatch;
-function recall(id,quiet){var m=X.mById(id);if(!m)return false;if(m.ph==='go'){m.ph='back';m.p=1-m.p}else if(m.ph==='stay'){m.ph='back';m.p=0;stayEnd(m,true)}if(!quiet)X.toast(m.dn+'已启程返回');return true}
+function recall(id,quiet){var m=X.mById(id);if(!m)return false;if(m.ph!=='back'&&m.k!=='garrison')m.recalled=1;if(m.ph==='go'){m.ph='back';m.p=1-m.p}else if(m.ph==='stay'){m.ph='back';m.p=0;stayEnd(m,true)}if(!quiet)X.toast(m.dn+'已启程返回');return true}
 X.recall=recall;
 function arrive(m){var w=W();
   if(m.k==='trade'){var rev=X.trade(m.r,m.good,m.qty,true);S().res.stone+=rev;var pf=rev-m.cost;m.earn=pf;w.stats.trades++;w.stats.profit+=pf;
     X.toast('💰 '+m.dn+'在'+REG[m.r].name+'卖出'+GOODS[m.good].n+'×'+m.qty+'，得灵石 '+rev+'（'+(pf>=0?'赚 ':'亏 ')+Math.abs(pf)+'）');
     if(pf>=300)X.chron('💰 浮空仙门商队往'+REG[m.r].name+'贩运'+GOODS[m.good].n+'，获利 '+pf+' 灵石。','trade')}
-  else if(m.k==='envoy'){var f=m.f;if(typeof f==='number'&&w.fac[f].alive){var dl=X.ri(9,15)+(FAC[f].trait==='ren'?4:0)-(FAC[f].camp==='mo'?3:0);X.act('faction.relation',{a:f,b:'P',delta:dl},'player');
+  else if(m.k==='envoy'){var f=m.f;if(typeof f==='number'&&w.fac[f].alive){var dl=X.ri(9,15)+(FAC[f].trait==='ren'?4:0)-(FAC[f].camp==='mo'?3:0);X.act('faction.relation',{a:f,b:'P',delta:dl},'player');m.dl=dl;
     X.toast('📜 '+m.dn+'出使'+FAC[f].name+'，'+FAC[f].title+FAC[f].leader+'以礼相待（好感 +'+dl+'）')}}
   else if(m.k==='hostage'){var f2=m.f;w.treaties.push({t:'hostage',a:'P',b:f2,until:w.d+20});X.act('faction.relation',{a:f2,b:'P',delta:25},'player');
     X.chron('🤝 浮空仙门与'+FAC[f2].name+'互换质子，二十日内互不攻伐。','ally');X.toast('🤝 '+m.dn+'入'+FAC[f2].name+'为质，好感 +25')}
@@ -61,10 +63,11 @@ function stayEnd(m,early){var w=W(),R=REG[m.r],d=dBySeed(m.seed),out=[];if(early
     var g=X.pickOne(['core','talis','iron']),n=X.ri(1,4)*bonus;X.addGood(g,n);out.push(GOODS[g].n+' '+n);
     if(Math.random()<0.15*bonus){X.act('player.buff',{k:'cult',amt:5,days:8},'event');out.push('秘法感悟（修炼 +5%）')}
     if(Math.random()<R.danger*0.08){m.hurt=1;out.push('弟子负伤')}
-    X.toast('🌀 '+m.dn+'探得'+R.name+'秘境：'+out.join('、'));if(bonus>1)X.chron('🌀 浮空仙门弟子'+m.dn+'探得'+R.name+'上古洞府传承。','ev')}
+    m.out=out.join('、');X.toast('🌀 '+m.dn+'探得'+R.name+'秘境：'+out.join('、'));if(bonus>1)X.chron('🌀 浮空仙门弟子'+m.dn+'探得'+R.name+'上古洞府传承。','ev')}
   else if(m.k==='hostage'){if(d){d.xp=Math.min(G().XP_NEED[d.realm],d.xp+G().XP_NEED[d.realm]*0.5)}X.toast('🤝 '+m.dn+'为质期满，带着对方的修炼心得归来')}
   else if(m.k==='garrison'&&m.earn)X.toast('💠 '+m.dn+'结束驻守，共产出灵石 '+m.earn)}
 function home(m){var w=W(),d=dBySeed(m.seed);w.missions.splice(w.missions.indexOf(m),1);w.stats.missions++;
+  if(d&&X.onMissionHome)try{X.onMissionHome(m,d)}catch(e){console.warn('[小传]',e&&e.message)}
   if(d){setAway(d,false);if(m.hurt){d.secl=180;d.job='secl'}}
   X.toast('🏯 '+m.dn+'已回到宗门')}
 function encounter(m){var R=REG[m.r],w=W();var ch=0.22+R.danger*0.06+(w.regions[m.r].war?0.15:0);if(Math.random()>ch)return;
