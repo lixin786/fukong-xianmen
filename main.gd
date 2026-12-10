@@ -4,6 +4,7 @@ extends Node
 const SECT := preload("res://scenes/sect.gd")
 const MAP := preload("res://scenes/map.gd")
 
+var runtime: GameRuntime
 var _cur: Node
 var _hud: Hud
 var _which := ""
@@ -11,6 +12,10 @@ var _which := ""
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	runtime = GameRuntime.new()
+	add_child(runtime)
+	runtime.start()
+	runtime.state_changed.connect(_refresh_info)
 	_hud = Hud.new()
 	add_child(_hud)
 	_hud.switch_pressed.connect(func() -> void: go("map" if _which == "sect" else "sect"))
@@ -27,10 +32,7 @@ func go(which: String) -> void:
 	_cur = SECT.new() if which == "sect" else MAP.new()
 	add_child(_cur)
 	print("SCENE %s built_ms=%d" % [which, Time.get_ticks_msec() - t0])
-	if which == "sect":
-		_hud.show_info("青云宗 · 灵石 1,280 · 弟子 12 · 第 3 年", "大地图")
-	else:
-		_hud.show_info("九州 · 八方势力 · 第 3 年 · 秋", "回宗门")
+	_refresh_info()
 
 
 func _run_stats() -> void:
@@ -46,3 +48,14 @@ func _run_stats() -> void:
 			vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)])
 	print("STATS_DONE")
 	get_tree().quit()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and runtime != null:
+		runtime.save_game()
+
+func _refresh_info() -> void:
+	if runtime == null or runtime.world == null or _hud == null: return
+	if _which == "sect":
+		_hud.show_info("浮空仙门 · 灵石 %d · 弟子 %d · 第 %d 日" % [runtime.state["res"]["stone"], runtime.state["disciples"].size(), runtime.world.day()], "大地图")
+	else:
+		_hud.show_info("九州 · 第 %d 日 · 战争 %d · 待办事件 %d" % [runtime.world.day(), runtime.world.W["wars"].size(), runtime.world.W["evq"].size()], "回宗门")

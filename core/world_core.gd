@@ -118,11 +118,13 @@ func check_param(def: Dictionary, v: Variant) -> Dictionary:
 				return {"e": "需要文本"}
 			return {"v": v.replace("<", "").replace(">", "").left(int(def["max"]))}
 	return {"e": "未知参数类型"}
+func supports(name: String) -> bool:
+	return name in IMPLEMENTED
 func act(name: String, params: Variant = {}, src := "rules") -> Dictionary:
 	if not schemas.has(name):
 		return {"ok": false, "err": "动作不在白名单：" + name}
 	# Never acknowledge an unported action as success or mutate a partial state.
-	if not name in IMPLEMENTED:
+	if not supports(name):
 		return {"ok": false, "err": "动作尚未迁移：" + name}
 	if params == null:
 		params = {}
