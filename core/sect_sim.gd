@@ -282,7 +282,7 @@ func step() -> void:
 
 
 func sim_tick() -> void:
-	assert(S.get("exp") == null, "2b 暂不移植云游探索结算")
+	exploration_tick()
 	var act: Array = S["disciples"].filter(func(d): return not d.get("away", false))
 	var n := act.size()
 	var need := 0.0
@@ -619,3 +619,46 @@ func level_up() -> String:
 	pay(nx["cost"])
 	S["level"] += 1
 	return ""
+
+## Called at the very start of simTick, before worker assignment and production.
+func exploration_tick() -> void:
+	if S.get("exp") == null:
+		return
+	S["exp"]["t"] -= 1
+	if S["exp"]["t"] > 0:
+		return
+	var e: Dictionary = S["exp"]
+	S["exp"] = null
+	var mul := 1.3 if S["wx"] == "mist" else 1.0
+	var pill := 0.0
+	var herb := 0.0
+	var stone := 0.0
+	var repv := 0.0
+	for d in e["ds"]:
+		var r: float = d["realm"]
+		pill += 1.0 + floor(r * 0.8 * (0.6 + rnd() * 0.6))
+		herb += jround((6.0 + r * 5.0) * mul)
+		stone += jround((60.0 + r * 60.0) * mul)
+		repv += 5.0 + r * 3.0
+	if rnd() < 0.12:
+		# JS Array.sort is stable: first lowest-realm member is injured.
+		var low: Dictionary = e["ds"][0]
+		for d in e["ds"]:
+			if d["realm"] < low["realm"]:
+				low = d
+		for d in S["disciples"]:
+			if d["seed"] == low["seed"]:
+				d["xp"] = floor(d["xp"] * 0.75)
+				d["secl"] = SECL_T
+				break
+	S["res"]["pill"] += pill
+	S["res"]["herb"] += herb
+	S["res"]["stone"] += stone
+	S["rep"] += repv
+	S["stats"]["exp"] = S["stats"].get("exp", 0) + 1
+	for member in e["ds"]:
+		for d in S["disciples"]:
+			if d["seed"] == member["seed"]:
+				d["away"] = false
+				d["job"] = "idle"
+				break
