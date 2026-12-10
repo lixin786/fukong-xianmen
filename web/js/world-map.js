@@ -103,6 +103,30 @@ function txtSprite(lines2,col,w,h){var c=document.createElement('canvas');c.widt
   var t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;var s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false,depthTest:false,sizeAttenuation:false}));s.renderOrder=5;s.userData.ar=c.width/c.height;s.userData.k=1;fitSprite(s);sprites.push(s);return s}
 function emoSprite(e,sz){var c=document.createElement('canvas');c.width=c.height=64;var g=c.getContext('2d');g.font='48px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(e,32,36);
   var t=new THREE.CanvasTexture(c);var s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false,depthTest:false,sizeAttenuation:false}));s.renderOrder=6;s.userData.ar=1;s.userData.k=(sz||6)/7;fitSprite(s);sprites.push(s);return s}
+
+/* v6.9.4 任务 1-4：山脉与河流（顶点色，全部并入九州地块网格，不增加绘制次数） */
+function geoAddV(list,geo,colFn,mx){var g=geo.index?geo.toNonIndexed():geo.clone();if(mx)g.applyMatrix4(mx);var a=g.attributes.position,n=a.count,c=new Float32Array(n*3),cc=new THREE.Color();
+  for(var i=0;i<n;i++){colFn(a.getX(i),a.getY(i),a.getZ(i),cc,i);c[i*3]=cc.r;c[i*3+1]=cc.g;c[i*3+2]=cc.b}g.setAttribute('color',new THREE.BufferAttribute(c,3));if(g.attributes.uv)g.deleteAttribute('uv');if(g.attributes.normal)g.deleteAttribute('normal');list.push(g)}
+var _rock=new THREE.Color(0x7a7366),_rock2=new THREE.Color(0x9a958c),_snow=new THREE.Color(0xf4f6f8),_moss=new THREE.Color(0x5f7f4f);
+function peakGeo(r,h,seed){var g=new THREE.ConeGeometry(r,h,9,5),p=g.attributes.position;
+  for(var i=0;i<p.count;i++){var x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),t=(y+h/2)/h;if(t<0.999){var k=1+0.18*Math.sin(a*3+seed)+0.12*Math.sin(a*7+seed*2.3)+0.1*Math.sin(t*9+a*2);p.setX(i,x*k);p.setZ(i,z*k);p.setY(i,y+Math.sin(a*5+seed)*h*0.04*(1-t))}}
+  g.computeVertexNormals();return g}
+function mountainRange(L,R,rad,sr,ri){var n=3+((sr()*3)|0),base=-Math.PI/2+(sr()-0.5)*1.2,span=1.5+sr()*0.7;
+  for(var k=0;k<n;k++){var a=base-span/2+span*k/(n-1)+(sr()-0.5)*0.2,d=rad-6.5-sr()*3,h=(k===((n/2)|0)?11:6.5)+sr()*4,r=3.4+sr()*2.4,y0=2,top=2+h,snowY=y0+h*0.68;
+    (function(h,snowY,y0){geoAddV(L,peakGeo(r,h,ri*3.1+k),function(x,y,z,c,i){var t=(y-y0)/h,j=0.93+((i*7919)%13)/13*0.14;
+      if(h>9&&y>snowY+((i*31)%7)*0.12)c.copy(_snow);else if(t<0.18)c.copy(_moss).lerp(_rock,t/0.18);else c.copy(_rock).lerp(_rock2,Math.min(1,(t-0.18)/0.5));c.multiplyScalar(j)},M4(R.x+Math.cos(a)*d,y0+h/2-0.3,R.z+Math.sin(a)*d,1,1,1,sr()*3))})(h,snowY,y0)}}
+var _water=new THREE.Color(0x3f9fd6),_water2=new THREE.Color(0x8fd6f0),_fall=new THREE.Color(0xe6f6fb);
+function riverOf(L,R,rad,sr,ri){if(R.home&&false)return;var a0=-Math.PI/2+(sr()-0.5)*0.8,a1=a0+Math.PI*(0.75+sr()*0.5)*(sr()<0.5?-1:1),pts=[],N=16,i;
+  for(i=0;i<=N;i++){var t=i/N,a=a0+(a1-a0)*t,d=(rad-9)*(1-t)+(rad+0.2)*t,w=Math.sin(t*Math.PI*2.2+ri)*2.4*(1-t*0.6);pts.push([R.x+Math.cos(a)*d+Math.cos(a+1.57)*w,R.z+Math.sin(a)*d+Math.sin(a+1.57)*w])}
+  var P=[],C=[];function quad(a,b,c,d,ca,cb){P.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],a[0],a[1],a[2],c[0],c[1],c[2],d[0],d[1],d[2]);[ca,ca,cb,ca,cb,cb].forEach(function(q){C.push(q.r,q.g,q.b)})}
+  var prevL=null,prevR=null,prevC=null;
+  for(i=0;i<=N;i++){var q=pts[Math.min(N,i+1)],o=pts[Math.max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1,wd=1.0+1.6*i/N,nx=-dz/l*wd,nz=dx/l*wd,y=2.06;
+    var Lp=[pts[i][0]+nx,y,pts[i][1]+nz],Rp=[pts[i][0]-nx,y,pts[i][1]-nz],cc=_water.clone().lerp(_water2,((i*37)%5)/10);
+    if(prevL)quad(prevL,prevR,Rp,Lp,prevC,cc);prevL=Lp;prevR=Rp;prevC=cc}
+  /* 瀑布：从地块边缘垂落到云海 */
+  var e=pts[N],ex=e[0]-R.x,ez=e[1]-R.z,el=Math.hypot(ex,ez),ux=ex/el,uz=ez/el,tx=-uz*1.9,tz=ux*1.9,ox=ux*0.4,oz=uz*0.4;
+  quad([e[0]+tx,2.06,e[1]+tz],[e[0]-tx,2.06,e[1]-tz],[e[0]-tx*0.8+ox*3,-12,e[1]-tz*0.8+oz*3],[e[0]+tx*0.8+ox*3,-12,e[1]+tz*0.8+oz*3],_fall,_water2);
+  var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));L.push(g)}
 function buildMap(){if(built)return;built=true;
   scene2=new THREE.Scene();scene2.background=new THREE.Color(0xb7cde0);scene2.fog=new THREE.Fog(0xb7cde0,380,900);
   cam2=new THREE.PerspectiveCamera(45,window.innerWidth/window.innerHeight,1,1500);
@@ -119,7 +143,7 @@ function buildMap(){if(built)return;built=true;
     geoAdd(L,jitter(new THREE.ConeGeometry(rad*0.9,18,10,1),0.12,ri*2.1),0x6e655a,M4(R.x,-11,R.z,1,1,1,0,Math.PI));
     var rs=ri*97+13;function sr(){rs=(rs*9301+49297)%233280;return rs/233280}
     for(var t=0;t<9;t++){var a=sr()*6.28,d=7+sr()*(rad-9);var h=2+sr()*2.5;geoAdd(L,new THREE.ConeGeometry(1.2+sr()*0.6,h,6),0x3f6e3a,M4(R.x+Math.cos(a)*d,2+h/2,R.z+Math.sin(a)*d))}
-    for(var t2=0;t2<2;t2++){var a2=sr()*6.28,d2=6+sr()*8,h2=6+sr()*5;geoAdd(L,new THREE.ConeGeometry(4+sr()*2,h2,7),0x8c8a86,M4(R.x+Math.cos(a2)*d2,2+h2/2,R.z+Math.sin(a2)*d2,1,1,1,sr()*3))}
+    mountainRange(L,R,rad,sr,ri);riverOf(L,R,rad,sr,ri);
     R.sites.forEach(function(st,k){var a=k/R.sites.length*6.28+0.6,x=R.x+Math.cos(a)*10,z=R.z+Math.sin(a)*10;
       if(st==='market'||st==='auction'){geoAdd(L,new THREE.BoxGeometry(5,3,4),st==='auction'?0xe8c36a:0xb8402f,M4(x,3.5,z));geoAdd(L,new THREE.ConeGeometry(4.2,2.6,4),0x2f4f4f,M4(x,6.3,z,1,1,1,Math.PI/4))}
       else if(st==='vein'){geoAdd(L,new THREE.OctahedronGeometry(2.4),0x6ff0ff,M4(x,5,z,1,1.6,1))}

@@ -115,7 +115,7 @@ function settings(){var XF=window.__XF,AI=window.__AI,E=EXT(),x=E&&W()?E.ensure(
     '<div class="rfbtns">'+bt('color',(set.color?'✅':'⬜')+' 色弱友好配色')+'</div>'+
     '<h4>画质</h4><div class="rfbtns">'+['流畅','均衡','精致'].map(function(n,i){return bt('q:'+i,n,q===i?'primary':'')}).join('')+'</div><p class="rfn">均衡为默认：保留阴影，关闭泛光后期。精致开启柔和阴影与泛光，耗电更多。</p>'+
     '<h4>声音</h4><label class="rfrow">音量 <input type="range" min="0" max="100" step="5" value="'+vol+'" id="rfVol"> <b id="rfVolV">'+vol+'</b></label>'+
-    '<div class="rfbtns">'+bt('snd',(XF&&XF.sndOn&&XF.sndOn()?'🔊 音效：开':'🔇 音效：关'))+'</div><p class="rfn">音效与背景音全部由程序实时合成，不含外部音频素材。振动开关在菜单「宗门」分组。</p>';
+    '<div class="rfbtns">'+bt('snd',(XF&&XF.sndOn&&XF.sndOn()?'🔊 音效：开':'🔇 音效：关'))+'</div><p class="rfn">音效与背景音全部由程序实时合成，不含外部音频素材。振动开关在菜单「宗门」分组。人物模型（长老、八方首领）来自 Quaternius「RPG Character Pack」，CC0 公有领域。</p>';
   if(x)h+='<h4>难度</h4><div class="rfbtns">'+bt('prot',(x.protect?'✅':'⬜')+' 领地保护')+bt('hard',(x.hard?'✅':'⬜')+' 困难模式')+'</div><p class="rfn">领地保护开启时，你占领的领地不会在战争中被夺走。困难模式下秘境败退时弟子可能陨落。</p>';
   if(AI)h+='<h4>AI 天道</h4><div class="rfbtns">'+bt('low',(low?'✅':'⬜')+' 💰 省钱模式')+'</div><p class="rfn">省钱模式：天道推演至少 30 天一次、每日最多 30 次调用、单次回复不超过 320 token。详细设置在「🤖 AI 天道设置」。</p>';
   h+='<h4>其他</h4><div class="rfbtns">'+bt('log','🧾 错误日志')+bt('priv','🔐 隐私政策与用户协议')+'</div><p class="rfn">版本 '+esc(G().version)+' · 设置只保存在本机，不写入存档或导出码。</p>';

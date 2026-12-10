@@ -17,6 +17,7 @@ run release $PY release_test.py "$U" "$O/release" fixtures/v1save.json
 run onboarding $PY onboarding_test.py "$U" "$O/onboarding"
 run perf $PY perf_test.py "$U" "$O/perf"
 run lod $PY lod_test.py "$U" "$O/lod"
+run art $PY art_test.py "$U" "$O/art"
 J=$(mktemp -d)
 run keypolicy bash -c "javac -d $J ../android/src/com/fukong/xianmen/KeyPolicy.java KeyPolicyTest.java && java -cp $J com.fukong.xianmen.KeyPolicyTest"
 run aihttp bash -c "javac -d $J ../android/src/com/fukong/xianmen/AiHttp.java AiHttpTest.java && java -cp $J AiHttpTest http://127.0.0.1:8766"

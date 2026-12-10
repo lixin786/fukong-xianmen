@@ -74,10 +74,10 @@ function affinity(d,root){var r=rootOf(d);return r===5?1.3:(root&&ROOTS[r].id===
 function stageText(d){return d.realm>=REALMS.length-1?REALMS[d.realm]+'期':REALMS[d.realm]+['初期','中期','后期'][Math.min(2,Math.floor(d.xp/XP_NEED[d.realm]*3))]}
 function brkBonus(){var lv=0;S.buildings.forEach(function(b){if(b.type==='library')lv=Math.max(lv,b.lvl)});return lv*0.06+((S.recipe|0)===2?0.12:0)+(S.wx==='storm'?0.06:0)}
 var WX={clear:{name:'晴',icon:'☀️',desc:'天朗气清，一切如常。',top:null,hor:null,sun:1,fog:[70,330]},
- mist:{name:'薄雾',icon:'🌫️',desc:'云雾缭绕：秘境收获 +30%。',top:0xb9c6d2,hor:0xdfe6ec,sun:0.86,fog:[26,150]},
- rain:{name:'灵雨',icon:'🌧️',desc:'灵气化雨：灵气产出 +50%。',top:0x7f8fa3,hor:0xaab6c2,sun:0.62,fog:[50,230]},
+ mist:{name:'薄雾',icon:'🌫️',desc:'云雾缭绕：秘境收获 +30%。',top:0xb9c6d2,hor:0xdfe6ec,sun:0.86,fog:[16,118]},
+ rain:{name:'灵雨',icon:'🌧️',desc:'灵气化雨：灵气产出 +50%。',top:0x7f8fa3,hor:0xaab6c2,sun:0.62,fog:[38,190]},
  snow:{name:'飞雪',icon:'❄️',desc:'雪落无声：修炼速度 +20%。',top:0xc4d2e0,hor:0xeef3f7,sun:0.82,fog:[48,220]},
- storm:{name:'雷暴',icon:'⛈️',desc:'天雷滚滚：突破成功率 +6%，灵兽潮更频繁。',top:0x3f4a5c,hor:0x6f7b8c,sun:0.42,fog:[42,200]}};
+ storm:{name:'雷暴',icon:'⛈️',desc:'天雷滚滚：突破成功率 +6%，灵兽潮更频繁。',top:0x3f4a5c,hor:0x6f7b8c,sun:0.42,fog:[30,160]}};
 function wxInfo(){return WX[S.wx]||WX.clear}
 function setWx(id,sec,quiet){if(!WX[id])return;S.wx=id;S.wxT=sec||0;renderWx();if(!quiet)toast(wxInfo().icon+' 天象转为「'+wxInfo().name+'」：'+wxInfo().desc)}
 function renderWx(){var e=$('wx');if(e)e.textContent=wxInfo().icon+' '+wxInfo().name}
@@ -819,7 +819,7 @@ function roofGeo(w,d,h){
   var A=0.625*w,Bz=0.625*d,Lx=w>d?(A-Bz)*0.9:0,Lz=d>w?(Bz-A)*0.9:0,N=w>0.8?26:10,th=Math.min(0.08,h*0.16);
   function q(x,z){return [Math.min(1,Math.max(0,Math.abs(x)-Lx)/(A-Lx)),Math.min(1,Math.max(0,Math.abs(z)-Lz)/(Bz-Lz))]}
   function prof(s){return h*(1-s)*(1-0.45*s)+h*0.05*s*s}
-  function lift(Q){return h*0.34*Math.pow(Q[0]*Q[1],2.4)}
+  function lift(Q){return h*0.46*Math.pow(Q[0]*Q[1],3.0)}/* v6.9.4 飞檐起翘更陡：翼角抬高、檐口中段保持平直 */
   function H(x,z){var Q=q(x,z);return prof(Math.max(Q[0],Q[1]))+lift(Q)}
   function Hf(x,z,f){var Q=q(x,z);return prof(f?Q[1]:Q[0])+lift(Q)}
   function ext(x,z){var Q=q(x,z),c=Math.pow(Q[0]*Q[1],3)*0.08;return [x*(1+c),z*(1+c)]}
@@ -849,7 +849,7 @@ function roofGeo(w,d,h){
   var hipGeo=null;if(w>0.5){var gs=hips.map(function(p){return stripGeo(p,rw,rw*0.9)});var HP=[],HN=[],HU=[];gs.forEach(function(g){HP.push.apply(HP,g.attributes.position.array);HN.push.apply(HN,g.attributes.normal.array);HU.push.apply(HU,g.attributes.uv.array)});
     hipGeo=new THREE.BufferGeometry();hipGeo.setAttribute('position',new THREE.Float32BufferAttribute(HP,3));hipGeo.setAttribute('normal',new THREE.Float32BufferAttribute(HN,3));hipGeo.setAttribute('uv',new THREE.Float32BufferAttribute(HU,2))}
 // 传统筒瓦的浅浮雕分缝：沿坡面从脊线延伸到檐口，作为共享几何缓存。
-  var tileParts=[],tileN=Math.min(14,Math.max(3,Math.round(Math.max(w,d)*2.3)));
+  var tileParts=[],tileN=Math.min(22,Math.max(4,Math.round(Math.max(w,d)*3.6)));
   for(var ti=0;ti<tileN;ti++){
     var pos=-((w>=d?A:Lx)+(w>=d?A:Lx))*0.5+(ti+1)*(w>=d?2*A:2*Lx)/(tileN+1);
     if(w>=d){if(Lx>0.04&&Math.abs(pos)<Lx*0.72)continue;}
@@ -862,12 +862,13 @@ function roofGeo(w,d,h){
   var tileGeo=null;if(tileParts.length){var TP=[],TN=[],TU=[];tileParts.forEach(function(g){TP.push.apply(TP,g.attributes.position.array);TN.push.apply(TN,g.attributes.normal.array);TU.push.apply(TU,g.attributes.uv.array)});
     tileGeo=new THREE.BufferGeometry();tileGeo.setAttribute('position',new THREE.Float32BufferAttribute(TP,3));tileGeo.setAttribute('normal',new THREE.Float32BufferAttribute(TN,3));tileGeo.setAttribute('uv',new THREE.Float32BufferAttribute(TU,2))}
   var trimGeo=null;if(w>0.72&&d>0.72){var ep=[];ring.forEach(function(p){var E1=ext(p[0],p[1]);ep.push(new THREE.Vector3(E1[0],H(p[0],p[1])-0.012,E1[1]))});ep.push(ep[0].clone());trimGeo=stripGeo(ep,Math.min(0.05,Math.max(0.025,Math.min(w,d)*0.022)),0.022)}
-  return RG[key]={top:top,bot:bot,hip:hipGeo,tiles:tileGeo,trim:trimGeo,hips:hips,A:A,Bz:Bz,Lx:Lx,Lz:Lz,rw:rw}}
+  return RG[key]={top:top,bot:bot,hip:hipGeo,tiles:tileGeo,trim:trimGeo,hips:hips,A:A,Bz:Bz,Lx:Lx,Lz:Lz,rw:rw,H:H,th:th}}
 function roof(g,w,d,h,mat,y){
   var R=roofGeo(w,d,h),m=add(g,R.top,mat,0,y,0);add(g,R.bot,w>0.8?M.woodD:M.dark,0,y,0);
   if(R.trim)add(g,R.trim,M.woodD,0,y,0);
   if(R.tiles)add(g,R.tiles,M.woodD,0,y,0);
   if(R.hip)add(g,R.hip,M.dark,0,y,0);
+  if(w>0.8&&d>0.6)eaveBand(g,R,w,d,y);
   var ry=y+h,rw=R.rw;
   if(R.Lx>0||R.Lz>0){var L=Math.max(R.Lx,R.Lz),ax=R.Lx>0;
     add(g,GEO.box,mat,0,ry+rw*0.6,0,ax?2*L+rw*2:rw*1.6,rw*1.6,ax?rw*1.6:2*L+rw*2);
@@ -883,6 +884,16 @@ function roof(g,w,d,h,mat,y){
     if(w>1.2)for(var k=1;k<=3;k++){var pp=p[p.length-1-k];add(g,GEO.sphLow,M.dark,pp.x,y+pp.y+rw*1.1,pp.z,rw*0.55)}});
   return m}
 
+/* v6.9.4 任务 1-1：檐下彩画色带（青绿底、金线、旋子点），贴在檐下墙线位置，走 plain 合批，不新增绘制 */
+function eaveBand(g,R,w,d,y){var hx=w*0.46,hz=d*0.46,bh=Math.min(0.09,Math.max(0.045,Math.min(w,d)*0.05)),t=0.025;
+  function side(cx,cz,len,alongX){var yy=y+Math.min(R.H(alongX?0:cx,alongX?cz:0),R.H(alongX?len*0.5:cx,alongX?cz:len*0.5))-R.th-bh*0.5-0.005;
+    var sx=alongX?len:t,sz=alongX?t:len;
+    add(g,GEO.box,M.beamBlue,cx,yy,cz,sx,bh,sz);
+    add(g,GEO.box,M.beamGreen,cx+(alongX?0:Math.sign(cx)*0.004),yy,cz+(alongX?Math.sign(cz)*0.004:0),alongX?len*0.98:t,bh*0.45,alongX?t:len*0.98);
+    add(g,GEO.box,M.gold,cx,yy-bh*0.5,cz,alongX?len:t*1.2,0.012,alongX?t*1.2:len);
+    var n=Math.max(2,Math.round(len/0.32));for(var i=0;i<n;i++){var f=-len/2+len*(i+0.5)/n;
+      add(g,GEO.sphLow,M.gold,alongX?cx+f:cx+Math.sign(cx)*0.016,yy,alongX?cz+Math.sign(cz)*0.016:cz+f,alongX?0.035:0.012,bh*0.32,alongX?0.012:0.035)}}
+  side(0,hz,2*hx,true);side(0,-hz,2*hx,true);side(hx,0,2*hz,false);side(-hx,0,2*hz,false)}
 /* —— 须弥座 / 栏杆 / 斗拱 / 格扇 —— */
 function balus(g,x1,z1,x2,z2,y,h,mat){var dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),ry=Math.atan2(dx,dz),n=Math.max(2,Math.round(len/0.32));
   var a=add(g,GEO.box,mat,(x1+x2)/2,y+h,(z1+z2)/2,0.05,0.04,len);a.rotation.y=ry;
@@ -2055,7 +2066,7 @@ function updateSky(time){
   seaBase.material.color.copy(cHor);sea.material.color.copy(cHor);
   hemi.intensity=0.34+0.5*d;sun.intensity=0.2+1.5*d;bounce.intensity=0.12+0.55*d;
   if(GF){hemi.intensity=0.72+0.55*d;sun.intensity=0.1+1.05*d;bounce.intensity=0.1+0.4*d}
-  sun.intensity*=lerp(1,wI.sun,wxK);scene.fog.near+=(wI.fog[0]-scene.fog.near)*0.03;scene.fog.far+=(wI.fog[1]-scene.fog.far)*0.03;
+  sun.intensity*=lerp(1,wI.sun,wxK);if(XF&&XF.trib>0)sun.intensity*=1-0.55*Math.min(1,XF.trib);scene.fog.near+=(wI.fog[0]-scene.fog.near)*0.03;scene.fog.far+=(wI.fog[1]-scene.fog.far)*0.03;
   var ei=0.1+0.5*d;for(var mi=0;mi<allMats.length;mi++){var mm=allMats[mi];if(mm)mm.envMapIntensity=(mm.userData.ei||1)*ei}
   sun.color.setHex(0xfff1d6).lerp(cB.setHex(0x8fa8ff),1-d);
   stars.material.opacity=Math.pow(1-d,2)*0.95;
@@ -2097,26 +2108,42 @@ function updateTags(){var box=$('tags');if(!box)return;var show=cam.dist<27&&!fo
     el.style.display='block';el.style.transform='translate('+((_tg.x+1)/2*window.innerWidth).toFixed(1)+'px,'+((1-_tg.y)/2*window.innerHeight).toFixed(1)+'px) translate(-50%,-100%)'}
 }
 /* —— 天象粒子 —— */
-var rainGeo,rainLines,snowGeo,snowPts,bolt,boltT=4;
-(function(){var N=420,pos=new Float32Array(N*6),i,x,y,z;
-  for(i=0;i<N;i++){x=(Math.random()-0.5)*90;y=Math.random()*40-6;z=(Math.random()-0.5)*90;pos[i*6]=x;pos[i*6+1]=y;pos[i*6+2]=z;pos[i*6+3]=x;pos[i*6+4]=y-1.1;pos[i*6+5]=z}
-  rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  rainLines=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0xcfe6ff,transparent:true,opacity:0,depthWrite:false}));rainLines.frustumCulled=false;rainLines.visible=false;scene.add(rainLines);
+var rainGeo,rainLines,snowGeo,snowPts,bolt,boltT=4,mistGeo,mistPts;
+(function(){var N=1100,pos=new Float32Array(N*12),sd=new Float32Array(N*12),cr=new Float32Array(N*8),idx=[],i,k;
+  /* v6.9.4 雨丝改为 GPU 动画的细长面片（1 次绘制）：顶点着色器按时间下落、随风斜飘、绕镜头循环，不再每帧改顶点 */
+  for(i=0;i<N;i++){var x=(Math.random()-0.5)*90,z=(Math.random()-0.5)*90,ph=Math.random();for(k=0;k<4;k++){pos[i*12+k*3]=x;pos[i*12+k*3+1]=0;pos[i*12+k*3+2]=z;sd[i*12+k*3]=ph;sd[i*12+k*3+1]=0.7+Math.random()*0.6;sd[i*12+k*3+2]=Math.random();cr[i*8+k*2]=(k&1)?0.5:-0.5;cr[i*8+k*2+1]=(k&2)?0.5:-0.5}
+    var b=i*4;idx.push(b,b+1,b+3,b,b+3,b+2)}
+  rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));rainGeo.setAttribute('seed',new THREE.BufferAttribute(sd,3));rainGeo.setAttribute('corner',new THREE.BufferAttribute(cr,2));rainGeo.setIndex(idx);
+  var rm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:{value:0},uC:{value:new THREE.Vector2()},uV:{value:42},uW:{value:3.5},uA:{value:0},uCol:{value:new THREE.Color(0xd2ecff)}},
+    vertexShader:'attribute vec3 seed;attribute vec2 corner;uniform float uT,uV,uW;uniform vec2 uC;varying float vA;void main(){float sp=uV*seed.y;float y=34.0-mod(seed.x*42.0+uT*sp,42.0);vec3 p=position;p.x+=uW*seed.y*(34.0-y)/sp;p.x=uC.x+mod(p.x-uC.x+45.0,90.0)-45.0;p.z=uC.y+mod(p.z-uC.y+45.0,90.0)-45.0;p.y=y;'+
+      'vec4 mv=modelViewMatrix*vec4(p,1.0);float d=max(-mv.z,0.5);float len=min(0.9+seed.y*0.8,d*0.05);mv.x+=corner.x*d*0.0018;mv.y+=corner.y*len;vA=(0.55+0.45*seed.z)*(0.5-corner.y)*smoothstep(8.0,20.0,d);gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform float uA;uniform vec3 uCol;varying float vA;void main(){gl_FragColor=vec4(uCol,uA*vA);}'});
+  rainLines=new THREE.Mesh(rainGeo,rm);rainLines.frustumCulled=false;rainLines.visible=false;rainLines.renderOrder=4;scene.add(rainLines);
   var M=520,sp=new Float32Array(M*3);for(i=0;i<M;i++){sp[i*3]=(Math.random()-0.5)*90;sp[i*3+1]=Math.random()*40-6;sp[i*3+2]=(Math.random()-0.5)*90}
   snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(sp,3));
   snowPts=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:0.22,transparent:true,opacity:0,depthWrite:false}));snowPts.frustumCulled=false;snowPts.visible=false;scene.add(snowPts);
-  bolt=new THREE.DirectionalLight(0xdfe8ff,0);bolt.position.set(30,60,20);scene.add(bolt)})();
-function updateWx(dt,time){var w=S.wx,cx=cam.tx,cz=cam.tz,ap=rainGeo.attributes.position.array,as=snowGeo.attributes.position.array,i,nx,nz;
+  bolt=new THREE.DirectionalLight(0xdfe8ff,0);bolt.position.set(30,60,20);scene.add(bolt);
+  /* v6.9.4 地面雾：大颗柔光点精灵贴着山体缓缓漂移，雾 / 雨 / 雷暴时显现（1 次绘制） */
+  var mc=document.createElement('canvas');mc.width=mc.height=64;var mg=mc.getContext('2d'),gr=mg.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(0.5,'rgba(255,255,255,0.35)');gr.addColorStop(1,'rgba(255,255,255,0)');mg.fillStyle=gr;mg.fillRect(0,0,64,64);
+  var MN=70,mp=new Float32Array(MN*3);for(i=0;i<MN;i++){mp[i*3]=(Math.random()-0.5)*80;mp[i*3+1]=Math.random()*3.2-0.6;mp[i*3+2]=(Math.random()-0.5)*80}
+  mistGeo=new THREE.BufferGeometry();mistGeo.setAttribute('position',new THREE.BufferAttribute(mp,3));
+  var mmat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{map:{value:new THREE.CanvasTexture(mc)},uA:{value:0},uS:{value:window.innerHeight*0.9}},
+    vertexShader:'uniform float uS;varying float vF;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);float d=max(-mv.z,1.0);gl_PointSize=min(16.0*uS/d,220.0);vF=smoothstep(10.0,24.0,d);gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform sampler2D map;uniform float uA;varying float vF;void main(){vec4 t=texture2D(map,gl_PointCoord);gl_FragColor=vec4(0.93,0.95,0.97,t.a*uA*vF);}'});
+  Object.defineProperty(mmat,'opacity',{get:function(){return this.uniforms.uA.value},set:function(v){if(this.uniforms)this.uniforms.uA.value=v}});mmat.size=16;
+  mistPts=new THREE.Points(mistGeo,mmat);mistPts.frustumCulled=false;mistPts.visible=false;mistPts.renderOrder=3;scene.add(mistPts)})();
+function updateWx(dt,time){var w=S.wx,cx=cam.tx,cz=cam.tz,as=snowGeo.attributes.position.array,i,nx,nz;
   var rainOn=w==='rain'||w==='storm',snowOn=w==='snow';rainLines.visible=rainOn;snowPts.visible=snowOn;
-  if(rainOn){rainLines.material.opacity=Math.min(0.55,rainLines.material.opacity+dt*0.6);
-    for(i=0;i<ap.length;i+=6){ap[i+1]-=34*dt;ap[i+4]-=34*dt;if(ap[i+1]<-8){nx=cx+(Math.random()-0.5)*90;nz=cz+(Math.random()-0.5)*90;ap[i]=nx;ap[i+2]=nz;ap[i+1]=34;ap[i+3]=nx;ap[i+4]=32.9;ap[i+5]=nz}}
-    rainGeo.attributes.position.needsUpdate=true}
-  else rainLines.material.opacity=0;
+  var ru=rainLines.material.uniforms;
+  if(rainOn){var stm=w==='storm';ru.uV.value=stm?50:40;ru.uW.value=stm?7:3;ru.uT.value=time;ru.uC.value.set(cx,cz);ru.uA.value=Math.min(stm?0.6:0.48,ru.uA.value+dt*0.5)}
+  else ru.uA.value=0;
   if(snowOn){snowPts.material.opacity=Math.min(0.9,snowPts.material.opacity+dt*0.6);
     for(i=0;i<as.length;i+=3){as[i+1]-=2.6*dt;as[i]+=Math.sin(time*0.7+i)*0.6*dt;if(as[i+1]<-8){as[i]=cx+(Math.random()-0.5)*90;as[i+1]=34;as[i+2]=cz+(Math.random()-0.5)*90}}
     snowGeo.attributes.position.needsUpdate=true}
   else snowPts.material.opacity=0;
   if(w==='storm'){boltT-=dt;if(boltT<=0){boltT=3+Math.random()*6;bolt.intensity=2.6;var f=$('flash');if(f){f.style.transition='none';f.style.opacity=0.26;requestAnimationFrame(function(){f.style.transition='opacity .5s';f.style.opacity=0})}}}
+  var mT=w==='mist'?0.42:(w==='rain'||w==='storm')?0.2:0,mo=mistPts.material;mo.opacity+=(mT-mo.opacity)*Math.min(1,dt*1.2);if(mT===0&&mo.opacity<0.02)mo.opacity=0;mistPts.visible=mo.opacity>0.005;
+  if(mistPts.visible){var mpA=mistGeo.attributes.position.array;for(i=0;i<mpA.length;i+=3){mpA[i]+=Math.sin(time*0.13+i)*0.5*dt+0.35*dt;if(mpA[i]-cx>42)mpA[i]-=84;else if(mpA[i]-cx<-42)mpA[i]+=84;if(mpA[i+2]-cz>42)mpA[i+2]-=84;else if(mpA[i+2]-cz<-42)mpA[i+2]+=84}mistGeo.attributes.position.needsUpdate=true}
   bolt.intensity*=Math.max(0,1-dt*9)}
 /* —— 巨鲲 —— */
 var kun=null;
@@ -2421,8 +2448,19 @@ X.onUp=function(b){var p=bpos(b);if(!p)return;var s=B[b.type].s;X.circle(p,'#ffe
 X.onDemo=function(p){if(!p)return;X.burst(p,'#a08a70',40,2.6,1,1,0.22,3);X.ring(p,'#d0c0a0',2,0.8);X.shake(0.2);X.sfx('build')};
 X.onBreak=function(d,ok){if(!d.mesh)return;d.mesh.getWorldPosition(_sv);var p=_sv.clone(),c='#'+new THREE.Color(REALM_COL[d.realm]).getHexString();
   if(ok){X.circle(p,c,1.6,2.6,1.8);X.pillar(p,c,9,2.2,0.45);X.rise(p,c,60,0.8,3,1.8,0.18);X.ring(p,c,4,1.2);X.shock(p,0.7);X.flash(c,0.12);X.sfx('break');X.text(p.clone().setY(p.y+1.4),'突破 · '+REALMS[d.realm],'#fff3c0',true);
-    if(d.realm>=3){for(var k=0;k<3;k++)(function(k){setTimeout(function(){var top=p.clone().add(new THREE.Vector3((Math.random()-0.5)*3,18,(Math.random()-0.5)*3));X.bolt(top,p,'#cfe4ff');X.sfx('thunder')},k*260)})(k);X.shake(0.8)}}
+    if(d.realm>=2)X.tribulation(p,d.realm)}
   else{X.burst(p,'#ff5a4a',30,2,0.4,0.9,0.14,1.5);X.ring(p,'#ff6a55',1.6,0.8);X.shake(0.25);X.sfx('fail')}};
+/* v6.9.4 雷劫：金丹起突破引动劫云——旋转乌云、逐道落雷（2+境界，最多 6 道），每道雷在地面炸出光斑与电光，天色压暗 */
+X.trib=0;
+X.tribulation=function(p,realm){var n=Math.min(6,2+realm),top=p.clone();top.y+=15;X.trib=Math.max(X.trib,1.4+n*0.32);
+  var c=document.createElement('canvas');c.width=c.height=128;var q=c.getContext('2d'),g=q.createRadialGradient(64,64,6,64,64,64);g.addColorStop(0,'rgba(20,24,40,0.95)');g.addColorStop(0.55,'rgba(40,46,70,0.8)');g.addColorStop(1,'rgba(60,66,90,0)');q.fillStyle=g;q.fillRect(0,0,128,128);
+  q.strokeStyle='rgba(150,170,230,0.35)';q.lineWidth=3;for(var a=0;a<5;a++){q.beginPath();for(var t=0;t<40;t++){var r=8+t*1.4,ang=a*1.256+t*0.16;q.lineTo(64+Math.cos(ang)*r,64+Math.sin(ang)*r)}q.stroke()}
+  var cl=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:0,depthWrite:false,fog:false,side:THREE.DoubleSide}));cl.rotation.x=-Math.PI/2;cl.position.copy(top);
+  var life=1.2+n*0.34;addFx(cl,life,function(o,k,dt){o.material.opacity=Math.min(1,k*5)*Math.min(1,(1-k)*4)*0.92;o.rotation.z+=dt*1.6;o.scale.setScalar(9*(0.6+0.4*Math.min(1,k*3)))});
+  for(var i=0;i<n;i++)(function(i){setTimeout(function(){var to=p.clone().add(new THREE.Vector3((Math.random()-0.5)*1.4*(i?1:0),0,(Math.random()-0.5)*1.4*(i?1:0)));var fr=top.clone().add(new THREE.Vector3((Math.random()-0.5)*4,0,(Math.random()-0.5)*4));
+      X.bolt(fr,to,i===n-1?'#e8d8ff':'#cfe4ff');X.sfx('thunder');bolt.intensity=3;
+      var gl=new THREE.Mesh(new THREE.PlaneGeometry(2,2),bMat(ringTex,i===n-1?'#d9c4ff':'#bfe0ff',1));gl.rotation.x=-Math.PI/2;gl.position.copy(to);gl.position.y+=0.08;
+      addFx(gl,0.9,function(o,k){o.scale.setScalar(0.6+2.6*(1-Math.pow(1-k,3)));o.material.opacity=(1-k)});if(i===n-1){X.shake(1);X.ring(to,'#e8d8ff',5,1.2)}},320+i*300)})(i)};
 X.onLevel=function(){var hb=S.buildings.filter(function(b){return b.type==='hall'})[0],p=bpos(hb)||new THREE.Vector3();
   X.circle(p,'#ffd36a',6,3.2,0.7);X.ring(p,'#ffd36a',16,1.8);X.pillar(p,'#ffe8a0',16,2.6,1.4);X.rise(p,'#ffe9b0',120,5,3,2.4,0.24);X.flash('#fff0c0',0.3);X.shock(p,1.2);X.sfx('gong')};
 X.onAscend=function(){var hb=S.buildings.filter(function(b){return b.type==='gate'})[0]||S.buildings.filter(function(b){return b.type==='hall'})[0],p=bpos(hb)||new THREE.Vector3();
@@ -2438,7 +2476,7 @@ X.onToast=function(msg){
 
 /* ---------- 每帧 ---------- */
 var owned0=null,lvl0=null,asc0=null,boltT=6;X.resetWatch=function(){owned0=null};
-X.update=function(dt,time){
+X.update=function(dt,time){if(X.trib>0)X.trib=Math.max(0,X.trib-dt);
   if(!owned0){owned0=S.owned.slice();lvl0=S.level;asc0=S.ascended}
   for(var i=0;i<S.owned.length;i++)if(S.owned[i]&&!owned0[i]){X.onIsland(ISLANDS[i])}owned0=S.owned.slice();
   if(S.level>lvl0)X.onLevel();lvl0=S.level;if(S.ascended&&!asc0)X.onAscend();asc0=S.ascended;
