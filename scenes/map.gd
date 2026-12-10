@@ -1,6 +1,14 @@
 extends Node3D
 ## 九州大地图（静态样机）：程序生成地形（一个网格）、地标合批、军队与旗帜用 MultiMesh。
 
+signal region_selected(r: int)
+var runtime: GameRuntime
+var _world_overlay: Node3D
+var _mission_nodes: Dictionary = {}
+var _live_signature := ""
+var _live_timer := 0.0
+var _tap_start := Vector2.ZERO
+const REGION_AT := [4,1,2,5,8,0,6,7,3]
 const SIZE := 220.0
 const N := 110
 const CENTERS := [Vector2(0, 0), Vector2(-70, -60), Vector2(10, -80), Vector2(75, -55), Vector2(-85, 10),
@@ -36,8 +44,13 @@ func _ready() -> void:
 	cam.yaw = 0.0
 	cam.dist = 170.0
 	cam.min_d = 60.0
-	cam.max_d = 240.0
+	cam.max_d = 600.0
 	add_child(cam)
+	var viewport_size:=get_viewport().get_visible_rect().size
+	var aspect:float=viewport_size.x/maxf(1,viewport_size.y)
+	cam.dist=clampf(maxf(115/(tan(deg_to_rad(25.0))*aspect),115/tan(deg_to_rad(25.0))),180,540)
+	cam.far=1200
+	cam.apply()
 
 
 func _hash(ix: int, iz: int) -> float:
@@ -180,43 +193,6 @@ func _landmarks() -> MeshInstance3D:
 	return c.build("Landmarks")
 
 
-func _armies() -> void:
-	var soldiers := MultiMesh.new()
-	soldiers.transform_format = MultiMesh.TRANSFORM_3D
-	soldiers.mesh = Prefab.get_mesh("disciple_outer")
-	var flags := MultiMesh.new()
-	flags.transform_format = MultiMesh.TRANSFORM_3D
-	flags.use_colors = true
-	var fm := BoxMesh.new()
-	fm.size = Vector3(6.0, 3.6, 0.25)
-	var fmat := StandardMaterial3D.new()
-	fmat.vertex_color_use_as_albedo = true
-	fm.material = fmat
-	flags.mesh = fm
-	var groups := []
-	for i in range(1, CENTERS.size()):
-		var p: Vector2 = CENTERS[i]
-		for a in 3:
-			var ang := TAU * a / 3.0 + i
-			groups.append([i, p + Vector2(cos(ang), sin(ang)) * 18.0])
-	soldiers.instance_count = groups.size() * 5
-	flags.instance_count = groups.size()
-	var fit := Prefab.fit("disciple_outer", 5.0)
-	for g in groups.size():
-		var reg: int = groups[g][0]
-		var c: Vector2 = groups[g][1]
-		for s in 5:
-			var o := Vector2((s % 3 - 1) * 2.6, (s / 3) * 2.6)
-			var pos := Vector3(c.x + o.x, _gy(c.x + o.x, c.y + o.y), c.y + o.y)
-			soldiers.set_instance_transform(g * 5 + s, Transform3D(Basis(Vector3.UP, reg * 0.7), pos) * fit)
-		flags.set_instance_transform(g, Transform3D(Basis(), Vector3(c.x + 1.2, _gy(c.x, c.y) + 8.5, c.y - 1.0)))
-		flags.set_instance_color(g, TINTS[reg])
-	for mm in [soldiers, flags]:
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		add_child(mmi)
-
-
 const NAMES := ["浮空仙门", "大周皇朝", "焚香谷", "金莲寺", "散修盟", "天剑宗", "万兽山", "玄女宫", "血煞教"]
 var _tags: Array = []
 var _cam: Camera3D
@@ -241,34 +217,116 @@ func _clouds() -> void:
 
 
 ## 势力名：画在 2D 层，不占 3D draw call，每帧按镜头投影
-func _labels() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = -1
-	add_child(layer)
-	var font := load("res://fonts/wenkai.ttf") as FontFile
+func _armies() -> void:
+	refresh_state()
+func refresh_state() -> void:
+	if runtime==null:return
+	var w:=runtime.world
+	var signature:=JSON.stringify([w.W["regions"].map(func(r):return [r["own"],r["war"],int(r["pros"])]),w.ensure()["br"],w.W["wars"].map(func(war):return [war["a"],war["b"]]),w.W["missions"].map(func(m):return [m["id"],m["k"]])])
+	if signature==_live_signature:return
+	_live_signature=signature
+	if _world_overlay!=null:
+		remove_child(_world_overlay)
+		_world_overlay.queue_free()
+	_world_overlay=Node3D.new()
+	_world_overlay.name="LiveWorld"
+	add_child(_world_overlay)
+	_mission_nodes.clear()
 	for i in CENTERS.size():
-		var l := Label.new()
-		l.text = NAMES[i]
-		l.add_theme_font_override("font", font)
-		l.add_theme_font_size_override("font_size", 26 if i == 0 else 22)
-		l.add_theme_color_override("font_color", Color(1, 0.97, 0.88))
-		l.add_theme_color_override("font_outline_color", TINTS[i].darkened(0.55))
-		l.add_theme_constant_override("outline_size", 8)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var r:int=REGION_AT[i]
+		var region:Dictionary=w.W["regions"][r]
+		var owner:Variant=region["own"]
+		var p:Vector2=CENTERS[i]
+		var mesh:=BoxMesh.new()
+		mesh.size=Vector3(5,7 if region["war"] else 4,0.6)
+		var material:=StandardMaterial3D.new()
+		material.albedo_color=Color("d8c58b") if w.is_player(owner) else (Color("6c7374") if w.same(owner,-1) else TINTS[int(owner)+1])
+		mesh.material=material
+		var flag:=MeshInstance3D.new()
+		flag.name="Region_"+str(r)
+		flag.mesh=mesh
+		flag.position=Vector3(p.x,_gy(p.x,p.y)+9,p.y)
+		flag.set_meta("owner",owner)
+		_world_overlay.add_child(flag)
+		if w.ensure()["br"].has(str(r)):
+			var composer:=Composer.new()
+			composer.add("hall_small",Prefab.place("hall_small",8,flag.position+Vector3(7,-5,0),0,true))
+			_world_overlay.add_child(composer.build("Branch_"+str(r)))
+	for m in w.W["missions"]:
+		var marker:=MeshInstance3D.new()
+		marker.name="Mission_"+str(int(m["id"]))
+		var sphere:=SphereMesh.new()
+		sphere.radius=1.6;sphere.height=3.2
+		var material:=StandardMaterial3D.new()
+		material.albedo_color=Color("83e8ce")
+		material.emission_enabled=true
+		material.emission=Color("3f9b9b")
+		sphere.material=material
+		marker.mesh=sphere
+		_world_overlay.add_child(marker)
+		_mission_nodes[int(m["id"])]=marker
+	_world_overlay.set_meta("mission_count",w.W["missions"].size())
+	_world_overlay.set_meta("war_count",w.W["wars"].size())
+	for tag in _tags:
+		var r:int=tag[2]
+		var region:Dictionary=w.W["regions"][r]
+		tag[0].text=w.defs["REG"][r]["name"]+" · "+("无主" if w.same(region["own"],-1) else w.fname(region["own"]))+(" ⚔" if region["war"] else "")
+func _labels() -> void:
+	var layer:=CanvasLayer.new()
+	layer.layer=-1
+	add_child(layer)
+	var font:=load("res://fonts/wenkai.ttf") as FontFile
+	for i in CENTERS.size():
+		var l:=Label.new()
+		l.add_theme_font_override("font",font)
+		l.add_theme_font_size_override("font_size",24)
+		l.add_theme_color_override("font_color",Color("fff4d5"))
+		l.add_theme_color_override("font_outline_color",Color("253c43"))
+		l.add_theme_constant_override("outline_size",7)
+		l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		layer.add_child(l)
-		var p: Vector2 = CENTERS[i]
-		var y := 34.0 if i == 0 else _gy(p.x, p.y) + 24.0
-		_tags.append([l, Vector3(p.x, y, p.y)])
-
-
-func _process(_d: float) -> void:
-	if _cam == null:
-		_cam = get_viewport().get_camera_3d()
-		if _cam == null:
-			return
-	for t in _tags:
-		var l: Label = t[0]
-		var w: Vector3 = t[1]
-		l.visible = not _cam.is_position_behind(w)
+		var p:Vector2=CENTERS[i]
+		_tags.append([l,Vector3(p.x,_gy(p.x,p.y)+17,p.y),REGION_AT[i]])
+	_live_signature=""
+	refresh_state()
+func _process(delta:float)->void:
+	if _cam==null:_cam=get_viewport().get_camera_3d()
+	if _cam==null:return
+	_live_timer+=delta
+	if _live_timer>=0.5:_live_timer=0;refresh_state()
+	for tag in _tags:
+		var l:Label=tag[0]
+		var p:Vector3=tag[1]
+		l.visible=not _cam.is_position_behind(p)
 		if l.visible:
-			l.position = _cam.unproject_position(w) - l.size * 0.5
+			var viewport_size:=get_viewport().get_visible_rect().size
+			l.position=_cam.unproject_position(p)-l.size*0.5
+			l.position.x=clampf(l.position.x,8,maxf(8,viewport_size.x-l.size.x-8))
+			l.position.y=clampf(l.position.y,125,maxf(125,viewport_size.y-l.size.y-68))
+	if runtime!=null:
+		for m in runtime.world.W["missions"]:
+			if not _mission_nodes.has(int(m["id"])):continue
+			var to:Vector2=CENTERS[REGION_AT.find(int(m["r"]))]
+			var t:float=m["p"] if m["ph"]=="go" else (1.0 if m["ph"]=="stay" else 1.0-m["p"])
+			var p:=CENTERS[0].lerp(to,t*t*(3-2*t))
+			_mission_nodes[int(m["id"])].position=Vector3(p.x,_gy(p.x,p.y)+8+sin(t*PI)*14,p.y)
+func _unhandled_input(event:InputEvent)->void:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if event.pressed:_tap_start=event.position
+		elif _tap_start.distance_to(event.position)<12:_pick_region(event.position)
+	elif event is InputEventScreenTouch:
+		if event.pressed:_tap_start=event.position
+		elif _tap_start.distance_to(event.position)<12:_pick_region(event.position)
+func _pick_region(pos:Vector2)->void:
+	if _cam==null:return
+	for tag in _tags:
+		if tag[0].visible and tag[0].get_global_rect().has_point(pos):
+			region_selected.emit(tag[2])
+			return
+	var nearest:=-1
+	var distance:=65.0
+	for tag in _tags:
+		if _cam.is_position_behind(tag[1]):continue
+		var d:=_cam.unproject_position(tag[1]).distance_to(pos)
+		if d<distance:distance=d;nearest=tag[2]
+	if nearest>=0:region_selected.emit(nearest)

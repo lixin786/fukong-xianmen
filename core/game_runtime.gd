@@ -41,6 +41,11 @@ func _process(delta: float) -> void:
 	while seconds >= 1.0:
 		seconds -= 1.0
 		sim.step()
+	for orb in sim.orb_payloads.duplicate():
+		orb["ttl"] -= delta
+		if orb["ttl"] <= 0:
+			sim.orb_payloads.erase(orb)
+			state["_orbs"] = maxi(0, int(state["_orbs"]) - 1)
 	world.frame(delta, speed)
 	autosave += delta
 	if autosave >= 30:

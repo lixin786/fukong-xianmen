@@ -31,6 +31,9 @@ var isl_tiles: Array = []           # 每岛的地块列表
 var S: Dictionary
 var rng: Mulberry32
 var rng_n := 0
+var event_payloads: Array = []
+var orb_payloads: Array = []
+var payload_id := 1
 var events: Array = []              # [tickN, 事件 id]
 
 
@@ -233,7 +236,10 @@ func spawn_orb() -> void:
 			free += 1
 	if free == 0:
 		return
-	rnd()
+	var tile_index := int(rnd() * free)
+	var free_tiles: Array = isl_tiles[isl].filter(func(tile): return not occ.has(tile))
+	orb_payloads.append({"uid": payload_id, "tile": free_tiles[tile_index], "ttl": 75.0})
+	payload_id += 1
 	S["_orbs"] += 1
 
 
@@ -262,10 +268,14 @@ func random_event() -> void:
 		pool.append("beast")
 	var id: String = pool[int(rnd() * pool.size())]
 	events.append([int(S["tickN"]), id])
+	var payload := {"uid": payload_id, "id": id, "n": S["disciples"].size()}
+	payload_id += 1
 	if id == "ausp":
-		rnd()  # 祥瑞数额在弹窗里，玩家点了才入账
+		payload["gold"] = 60 + int(jround(rnd() * 20)) * S["disciples"].size()
 	elif id == "realm" and cnt("mystic") > 0:
 		S["res"]["pill"] += 2.0 + int(rnd() * 5.0)
+		return
+	event_payloads.append(payload)
 
 
 func day_tick(dt: float) -> void:

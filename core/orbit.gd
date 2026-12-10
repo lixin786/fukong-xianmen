@@ -32,7 +32,7 @@ func apply() -> void:
 func _drag(rel: Vector2) -> void:
 	if pan_mode:
 		var mv := Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(-rel.x, 0, -rel.y) * dist * 0.0025
-		target = (target + mv).clamp(Vector3(-bound, 0, -bound), Vector3(bound, 0, bound))
+		target = Vector3(clampf(target.x + mv.x, -bound, bound), target.y, clampf(target.z + mv.z, -bound, bound))
 	else:
 		yaw -= rel.x * 0.3
 		pitch = clampf(pitch - rel.y * 0.2, -75.0, -15.0)
