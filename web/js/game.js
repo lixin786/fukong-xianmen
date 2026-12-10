@@ -46,7 +46,7 @@ var B={
  shield:{name:'护山大阵',icon:'🛡️',cost:{stone:800,wood:300,qi:200},lvl:4,s:2,unique:true,prodBoost:0.1,qicap:400,desc:'阵眼一立，光罩护岛。全宗产出 +10%（每级再 +10%），灵气上限 +400。'},
  pillar:{name:'护山阵柱',icon:'🗿',cost:{stone:300,wood:100,pill:5},lvl:4,desc:'护山大阵的一角，可无损抵御灵兽潮。'},
  gate:{name:'飞升台',icon:'🌟',cost:{stone:3000,wood:1500,pill:120},lvl:5,unique:true,desc:'筑成后可举宗飞升，全宗产出永久 +50%。'},
- market:{name:'坊市',icon:'🏪',cost:{stone:400,wood:240},lvl:2,workers:2,root:'shui',trade:{stone:1.5,wood:0.6,pill:0.12,qi:0.9},desc:'把灵石换成稀缺资源：每级每秒用 1.5 灵石换 0.6 灵木、0.12 灵丹、0.9 灵气（灵石不足时按比例）。需 2 名弟子劳作。'},
+ market:{name:'坊市',icon:'🏪',cost:{stone:400,wood:240},lvl:2,workers:2,root:'shui',trade:{stone:1.5,wood:0.6,pill:0.12,qi:0.9},desc:'把灵石换成稀缺资源：每级每秒用 1.5 灵石换 0.6 灵木、0.12 灵丹、0.9 灵气（只动用 200 以上的灵石；声望够升级时先攒够升级所需）；灵药、灵木堆到仓库八成以上时，自动把多余的卖成灵石。需 2 名弟子劳作。'},
  beast:{name:'灵兽园',icon:'🦌',cost:{stone:320,wood:200},lvl:3,workers:1,root:'tu',prod:{stone:0.5},desc:'驯养灵兽，产出灵石；灵兽潮来时可驱兽化解，无损击退并收获声望。需 1 名弟子劳作。'},
  mystic:{name:'秘境',icon:'🧭',cost:{stone:300,wood:120,pill:3},lvl:2,desc:'连通云海深处的秘境。选中后可选「云游探索」（派 1~3 名弟子挂机 60 秒）或「秘境远征」（五层回合制）；云游探索，按境界带回灵丹、灵药、灵石与声望；小概率受伤。薄雾天气收获 +30%。'},
  tele:{name:'传送阵',icon:'🌀',cost:{stone:600,wood:150,pill:20},lvl:3,desc:'连通各座浮岛：选中后可一键跳转至任意已购入的仙山；两座仙山都有传送阵时，闲置弟子会经此迁往其他仙山。'},
@@ -1223,6 +1223,8 @@ function pickFreeTile(isl){
    超过上限后建筑产出暂停，已有库存不扣除；事件、大比、分舵等奖励不受限制。升级宗门扩容。 */
 var CAPS={stone:function(){return 2000+2500*S.level},wood:function(){return 1000+1000*S.level},herb:function(){return 400+400*S.level},pill:function(){return 100+150*S.level}},capWarned={};
 function herbCap(){return CAPS.herb()}
+/* 坊市保留：平时 200；声望已够升下一级时，保留下一级所需灵石（与 pillReserve 同理） */
+function mktKeep(){var nx=SECT[S.level+1];return Math.max(200,nx&&nx.cost&&S.rep>=nx.rep?nx.cost.stone:0)}
 function resCap(k){return CAPS[k]?CAPS[k]():Infinity}
 /* v6.9 升级储备（200 日模拟发现：自动突破把灵丹吃光，宗门卡在 2 级无法攒够升 3 级的 10 枚灵丹）：
    声望已够下一级时，突破只动用超出升级所需的灵丹 */
@@ -1281,12 +1283,12 @@ function simTick(){
     if(d.slots)slots+=d.slots+(b.lvl-1);
     if(d.boost)boost+=d.boost*mult(b.lvl)*SC.zoneMul(b)});
   var eff=need>0?Math.min(1,n/need):1;
-  var rate={stone:0,wood:0,pill:0,qi:0.1*S.level,herb:0},use={wood:0,herb:0,stone:0},tr={wood:0,pill:0,qi:0},trUse=0;
+  var rate={stone:0,wood:0,pill:0,qi:0.1*S.level,herb:0},use={wood:0,herb:0,stone:0},tr={wood:0,pill:0,qi:0},trUse=0,trM=0;
   var wk=S.disciples.filter(function(d){return !d.secl&&!d.away}),wi=0;
   S.buildings.forEach(function(b){var d=B[b.type],m=mult(b.lvl)*(d.workers?eff:1),prod=d.prod,us=d.use;
     if(b.type==='alchemy'){var rc=RECIPES[S.recipe|0];prod={pill:rc.pill,qi:rc.qi};us={herb:rc.herb,stone:rc.stone}}
     if(d.workers){var sm=0;for(var q=0;q<d.workers;q++){var dd=wk[wi++];if(dd)sm+=affinity(dd,d.root)*SC.workMul(dd)}m=mult(b.lvl)*sm/d.workers}m*=SC.bMul(b);
-    if(d.trade){trUse+=d.trade.stone*m;tr.wood+=d.trade.wood*m;tr.pill+=d.trade.pill*m;tr.qi+=d.trade.qi*m}
+    if(d.trade){trM+=m;trUse+=d.trade.stone*m;tr.wood+=d.trade.wood*m;tr.pill+=d.trade.pill*m;tr.qi+=d.trade.qi*m}
     if(!prod)return;
     for(var k in prod)rate[k]+=prod[k]*m;if(us)for(var k2 in us)use[k2]+=us[k2]*m});
   var pb=1;S.buildings.forEach(function(b){var d=B[b.type];if(d.prodBoost)pb+=d.prodBoost*mult(b.lvl)});
@@ -1295,7 +1297,12 @@ function simTick(){
   if(S.wx==='snow')boost+=0.2;boost+=SC.cultBonus();
   var ratio=1;for(var u in use)if(use[u]>0)ratio=Math.min(ratio,S.res[u]/use[u]);
   if(S.ascended){for(var k3 in rate)rate[k3]*=1.5}
-  var trr=trUse>0?Math.min(1,S.res.stone/trUse):0;
+  /* v6.9.2 数值（200 日模拟：种田流只有灵药没有灵石来源，坊市又把灵石换光，200 天停在 2 级）：
+     ① 坊市保留 mktKeep() 灵石不动（声望够升级时保留升级所需），只用余量换货；
+     ② 灵药 / 灵木堆到仓库 80% 以上时，坊市把溢出部分卖成灵石（每级每秒最多 0.6 灵药→1.2 灵石、0.5 灵木→0.6 灵石）。 */
+  var trr=trUse>0?Math.min(1,Math.max(0,S.res.stone-mktKeep())/trUse):0,sellH=0,sellW=0;
+  if(trM>0){sellH=Math.min(0.6*trM,Math.max(0,S.res.herb-0.8*resCap('herb')));sellW=Math.min(0.5*trM,Math.max(0,S.res.wood-0.8*resCap('wood')));
+    S.res.herb-=sellH;S.res.wood-=sellW;rate.stone+=sellH*2+sellW*1.2;S.stats.sold=(S.stats.sold||0)+sellH+sellW}
   var _prev={stone:S.res.stone,wood:S.res.wood,herb:S.res.herb,pill:S.res.pill};
   S.res.wood=Math.max(0,S.res.wood+(rate.wood-use.wood*ratio+tr.wood*trr));
   S.res.stone=Math.max(0,S.res.stone+rate.stone-trUse*trr);S.res.qi+=rate.qi+tr.qi*trr;S.res.pill+=rate.pill*ratio+tr.pill*trr;var qc=qiCap();if(S.res.qi>qc)S.res.qi=qc;

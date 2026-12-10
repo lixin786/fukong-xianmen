@@ -32,14 +32,14 @@ DAY_JS = r"""([strategy,plan,day])=>{const g=window.__game,S=g.S,XW=window.__XW,
     if(strategy==='commerce'&&day%4===0){for(let r=0;r<9;r++){if(r===4)continue;try{const e=XW.tradeEst(r,'tea',4);if(e&&e.profit>0&&!XW.dispatch('trade',r,{good:'tea',qty:4}).err)break}catch(e){}}}
     if(strategy==='military'){if(day===60){E.declare(7)}const rs=E.regions();rs.forEach(r=>{if(r.canOccupy)E.occupy(r.r);else if(r.canSiege&&day%3===0&&S.res.stone>400)E.siege(r.r);if(r.canBuild&&S.res.stone>2000)E.buildBranch(r.r)})}
     /* 事件：选第一个买得起的选项；全都买不起记为软锁 */
-    let soft=0;const W=X.W();for(const ev of W.evq.slice()){const bd=X.evBody(ev);const i=bd.ch.findIndex(c=>X.canChoose(c));if(i<0){soft++;continue}X.resolveEvent(ev.uid,i)}
+    let soft=0;const W=X.W();window.__evc=window.__evc||{};for(const ev of W.evq){if(!ev.__c){ev.__c=1;window.__evc[ev.id]=(window.__evc[ev.id]|0)+1}}for(const ev of W.evq.slice()){const bd=X.evBody(ev);const i=bd.ch.findIndex(c=>X.canChoose(c));if(i<0){soft++;continue}X.resolveEvent(ev.uid,i)}
     if(E.expState())E.expChoose('retreat');
     window.__soft=(window.__soft|0)+soft;
   }catch(e){err=String(e&&e.message||e)}
   const res={};let bad=[];for(const k in S.res){res[k]=Math.round(S.res[k]);if(!isFinite(S.res[k]))bad.push(k+':NaN');else if(S.res[k]<-0.001)bad.push(k+':neg')}
   if(!isFinite(S.rep))bad.push('rep:NaN');
   return {day,err,bad,res,rep:Math.round(S.rep),level:S.level,dis:S.disciples.length,bld:S.buildings.length,regions:X.regionsOf('P').length,evq:X.W().evq.length,soft:window.__soft|0,
-    wars:X.W().wars.filter(w=>w.a==='P'||w.b==='P').length,herbCap:g.herbCap(),types:S.buildings.map(b=>b.type+b.lvl).join(' '),pillRate:+(((S.rates||{}).pill)||0).toFixed(3),eff:+(S.eff||0).toFixed(2)}}"""
+    alive:X.W().fac.filter(f=>f.alive).length,facPow:X.W().fac.map(f=>f.alive?Math.round(f.pow):0),sold:Math.round(S.stats.sold||0),wars:X.W().wars.filter(w=>w.a==='P'||w.b==='P').length,herbCap:g.herbCap(),types:S.buildings.map(b=>b.type+b.lvl).join(' '),pillRate:+(((S.rates||{}).pill)||0).toFixed(3),eff:+(S.eff||0).toFixed(2)}}"""
 rows = []
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
@@ -59,12 +59,18 @@ with sync_playwright() as p:
                 if r['err'] or r['bad']: issues.append(r)
                 if d % 10 == 0: curve.append(r)
             last = curve[-1]
+            last['events'] = pg.evaluate('window.__evc||{}')
             rows.append({'seed': seed, 'strategy': strategy, 'curve': curve, 'issues': issues[:5], 'final': last})
+            print(f"seed {seed} {strategy:9s} alive {last['alive']}/8 events {sum(last['events'].values())} kinds {len(last['events'])} sold {last['sold']} lvcurve {[c['level'] for c in curve[::4]]}")
             print(f"seed {seed} {strategy:9s} lv{last['level']} rep {last['rep']:6d} stone {last['res']['stone']:7d} herb {last['res']['herb']:5d}/{last['herbCap']} pill {last['res']['pill']:4d} dis {last['dis']:2d} bld {last['bld']:2d} reg {last['regions']} soft {last['soft']} issues {len(issues)}")
             c.clear_cookies()
             pg.close(); pg = c.new_page(); pg.set_default_timeout(180000); pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     b.close()
 fail = [r for r in rows if r['issues'] or r['final']['soft'] > 0]
+# v6.9.2 验收（任务 0-3）：三种流派 200 天内都至少升到 4 级；资源不无限膨胀（不超过仓储上限的 1.5 倍，事件奖励可略超）
+lowlv = [(r['seed'], r['strategy'], r['final']['level']) for r in rows if DAYS >= 200 and r['final']['level'] < 4]
+print('LEVEL>=4', 'OK' if not lowlv else 'FAIL ' + str(lowlv))
+fail += [r for r in rows if (r['seed'], r['strategy'], r['final']['level']) in lowlv]
 json.dump({'days': DAYS, 'seeds': SEEDS, 'rows': rows, 'pageerrors': errs[:10]}, open(f'{out}/balance.json', 'w'), ensure_ascii=False, indent=1)
 print('pageerrors:', len(errs)); print('INVARIANTS', 'OK' if not fail and not errs else 'FAIL')
 sys.exit(0 if not fail and not errs else 1)

@@ -152,7 +152,8 @@ ui.chron=function(md){var w=W();acts={};var h='<div class="wgrid">'+btn('🖋️
 /* ---------- 事件 ---------- */
 function showEvent(force){var w=W(),ev=w.evq[0];if(!ev)return false;var b=X.evBody(ev);
   var kn={jie:['劫','#ff8a7a'],yuan:['缘','#8fe39a'],zhong:['事','#e8c36a'],karma:['业','#c9a0ff'],lu:['途','#8fd3ff']}[ev.k]||['事','#e8c36a'];
-  var html='<p><span class="evk" style="border-color:'+kn[1]+';color:'+kn[1]+'">天道 · '+kn[0]+'</span> 第'+ev.d+'天</p><p>'+esc(ev.txt)+'</p>'+(w.evq.length>1?'<p class="wnote">另有 '+(w.evq.length-1)+' 件事待决</p>':'');
+  var tut=w.tut||(w.tut={}),first=!tut.ev;if(first)tut.ev=1;
+  var html=(first?'<p class="wnote wtut">📜 <b>九州事件</b>：天道每隔几日降下一件事。选一个选项即作出决断，结果写入史册；灰色选项表示资源不够。暂时不想处理可点右上角 ✕ 搁置，之后点底部「❗ 事件」再决断。</p>':'')+'<p><span class="evk" style="border-color:'+kn[1]+';color:'+kn[1]+'">天道 · '+kn[0]+'</span> 第'+ev.d+'天</p><p>'+esc(ev.txt)+'</p>'+(w.evq.length>1?'<p class="wnote">另有 '+(w.evq.length-1)+' 件事待决</p>':'');
   G().modal(ev.t,html,b.ch.map(function(c,i){var ok=X.canChoose(c);return {label:c.l+(ok?'':'（资源不足）'),primary:i===0&&ok,fn:function(){
     if(!ok){toast('资源不足，无法选择此项');evHold=0;return}var r=X.resolveEvent(ev.uid,i);if(r.ok){toast(r.txt||'已决断',{now:true,dur:4200})}evHold=Date.now()+2500;ui.hud();if(ui.isOpen())rerender()}}}),true);
   var mc=$('mclose');if(mc)mc.onclick=function(){G().closeModal();evHold=Date.now()+25000;toast('事件已搁置，可点「❗」随时处理')};return true}
@@ -169,7 +170,14 @@ function showAuction(note){var w=W(),c=w.auc.cur;if(!c)return;c.shown=1;var it=X
 ui.showAuction=showAuction;
 
 /* ---------- 每帧 ---------- */
+/* v6.9.2 任务 0-4：首次进入大地图时的一次性指引（不弹模态框，不挡事件与拍卖） */
+function mapGuide(){var w=W(),tut=w.tut||(w.tut={});if(tut.map||$('wGuide'))return;tut.map=1;
+  var el=document.createElement('div');el.id='wGuide';el.className='panel';
+  el.innerHTML='<b>🗺️ 初入九州</b><p>• 点某一州可查看并<b>派遣弟子</b>（跑商、历练、出使），结果写入弟子小传。</p><p>• 底部「💰 坊市」买卖各州特产，低买高卖；「⚔️ 势力」结交或宣战。</p><p>• 出现「❗ 事件」时点它作出决断；「🏯 回宗」返回仙山。</p><button class="btn primary" id="wGuideOK">知道了</button>';
+  document.body.appendChild(el);$('wGuideOK').onclick=function(){el.remove()};setTimeout(function(){if(el.parentNode)el.remove()},30000);var iv=setInterval(function(){if(!el.parentNode){clearInterval(iv);return}if(!document.body.classList.contains('world')){el.remove();clearInterval(iv)}},400)}
+ui.mapGuide=mapGuide;
 ui.frame=function(dt){var w=W();hudT+=dt;if(hudT>0.5){hudT=0;ui.hud()}
+  if(!(w.tut&&w.tut.map))mapGuide();
   var g=G();if(!g)return;var busy=g.isOpen('modal')||$('side').classList.contains('open')||!!(window.__AIUI&&window.__AIUI.isOpen());
   if(w.auc.cur&&w.d>w.auc.cur.open+1.5&&!busy){var r=X.aucClose();if(r)toast('🔨 拍卖结束：'+r.txt)}
   if(busy||Date.now()<evHold)return;
