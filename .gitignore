@@ -1,0 +1,9 @@
+.godot/
+build/
+shots/
+signing/
+*.apk
+*.aab
+*.pck
+export_credentials.cfg
+override.cfg
