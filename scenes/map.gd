@@ -13,7 +13,16 @@ const RIVER := [Vector2(-120, -25), Vector2(-55, -28), Vector2(-22, 12), Vector2
 
 
 func _ready() -> void:
-	Look.setup(self, Color(0.62, 0.76, 0.9), 0.0007, 260.0)
+	Look.setup(self, Color(0.55, 0.72, 0.9), 0.00035, 260.0)
+	for ch in get_children():
+		if ch is WorldEnvironment:
+			var env: Environment = ch.environment
+			env.ambient_light_energy = 0.42
+			env.tonemap_mode = Environment.TONE_MAPPER_AGX
+			env.adjustment_enabled = true
+			env.adjustment_saturation = 1.15
+		elif ch is DirectionalLight3D:
+			ch.light_energy = 1.4
 	add_child(_terrain())
 	add_child(_landmarks())
 	_armies()
@@ -94,61 +103,45 @@ func height(x: float, z: float) -> float:
 	return h
 
 
-func _color(h: float, region: int) -> Color:
+func _color(h: float, region: int, x: float, z: float) -> Color:
 	if h <= 0.0:
-		return Color(0.27, 0.52, 0.72)
-	var base: Color
-	if h < 0.7:
-		base = Color(0.84, 0.79, 0.6)
-	elif h < 8.0:
-		base = Color(0.40, 0.58, 0.30)
-	elif h < 14.0:
-		base = Color(0.56, 0.53, 0.48)
-	else:
-		base = Color(0.94, 0.94, 0.96)
-	return base.lerp(TINTS[region], 0.14)
+		return Color(0.24, 0.5, 0.72).lerp(Color(0.12, 0.32, 0.56), clampf(-h / 2.0, 0.0, 1.0))
+	var c := Color(0.86, 0.8, 0.58).lerp(Color(0.38, 0.62, 0.27), smoothstep(0.3, 1.2, h))
+	c = c.lerp(Color(0.2, 0.44, 0.2), smoothstep(3.0, 7.0, h) * 0.6)
+	c = c.lerp(Color(0.52, 0.48, 0.42), smoothstep(8.0, 12.0, h))
+	c = c.lerp(Color(0.95, 0.95, 0.97), smoothstep(13.5, 16.0, h))
+	var n := _noise(x * 0.15, z * 0.15) - 0.5
+	c = c.lightened(n * 0.1) if n > 0.0 else c.darkened(-n * 0.1)
+	return c.lerp(TINTS[region], 0.12)
 
 
+## 共享顶点 + 索引：法线平滑、颜色渐变，消除台阶感；水面压平在 -0.3。
 func _terrain() -> MeshInstance3D:
 	var step := SIZE / N
-	var hs := PackedFloat32Array()
-	hs.resize((N + 1) * (N + 1))
-	for j in N + 1:
-		for i in N + 1:
-			hs[j * (N + 1) + i] = height(-SIZE * 0.5 + i * step, -SIZE * 0.5 + j * step)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in N + 1:
+		for i in N + 1:
+			var x := -SIZE * 0.5 + i * step
+			var z := -SIZE * 0.5 + j * step
+			var h := height(x, z)
+			st.set_color(_color(h, int(_region(Vector2(x, z)).x), x, z))
+			st.add_vertex(Vector3(x, h if h > 0.0 else -0.3, z))
 	for j in N:
 		for i in N:
-			var x0 := -SIZE * 0.5 + i * step
-			var z0 := -SIZE * 0.5 + j * step
-			var h00 := hs[j * (N + 1) + i]
-			var h10 := hs[j * (N + 1) + i + 1]
-			var h01 := hs[(j + 1) * (N + 1) + i]
-			var h11 := hs[(j + 1) * (N + 1) + i + 1]
-			var v00 := Vector3(x0, maxf(h00, 0.0), z0)
-			var v10 := Vector3(x0 + step, maxf(h10, 0.0), z0)
-			var v01 := Vector3(x0, maxf(h01, 0.0), z0 + step)
-			var v11 := Vector3(x0 + step, maxf(h11, 0.0), z0 + step)
-			var reg := int(_region(Vector2(x0 + step * 0.5, z0 + step * 0.5)).x)
-			_tri(st, v00, v10, v01, _color((h00 + h10 + h01) / 3.0, reg))
-			_tri(st, v10, v11, v01, _color((h10 + h11 + h01) / 3.0, reg))
+			var a := j * (N + 1) + i
+			for k in [a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1]:
+				st.add_index(k)
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.95
 	st.set_material(mat)
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
 	mi.mesh = st.commit()
 	return mi
-
-
-func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-	st.set_color(col)
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
 
 
 func _gy(x: float, z: float) -> float:
