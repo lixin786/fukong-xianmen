@@ -130,3 +130,12 @@ tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计
 ## 2e 原生交互验收
 
 2e 接界面条目已接入：真实状态栏、独立建筑节点点选与管理、弟子、随机事件、灵光拾取，并接通世界玩法面板。UI 流程 54 项、屏幕点选 4 项通过；含玩家外交和宗门事件的原版对照 570 场景 / 4101 快照通过；既有 2d 与 2c 整套回归通过。见 reports-2e-complete.md 与 tools/regression_2e.py。软件渲染当前视角：12 建筑存档宗门 draw 13，32 建筑存档 draw 17，大地图 draw 12（不含 UI、非手机帧率）。阶段 3 AI/Android 插件、阶段 4 正式包迁移/真机，以及实时守山战斗重制不在本轮。
+
+
+## 阶段 3a 基础组件接续
+
+新增 AiPolicy、AiTransport、AiSse 与 Godot v2 Android 插件 FukongAI。原版策略对照 74 场景 / 134 检查，Godot 安全 32 项，KeyPolicy JVM 9 项，原生 HTTP JVM 9 项，Godot 实际 HTTPRequest 7 项通过；AAR release Gradle 构建通过。详情 reports-3a-foundation.md；复测 python3 tools/regression_3a.py。
+
+阶段 3 尚未全部完成：现有 main/UI 没有启用云端调用；AI 设置、推演编排、NPC/史官、完整 schemaLines 提示词与宿主 Gradle 集成仍待接续。没有新 APK、真实 Key 调用、Android 插件实机加载或 Keystore 实机验收；不能把 AAR 构建通过等同于 Android 验收。3a 未改动存档或游戏规则基线。
+
+用户已授权并执行清理两份已解压 Godot 安装压缩包与 Godot bin/obj 编译中间目录。原引擎与精简模板保留，当前可用空间约 2.3 GB。Gradle 8.11.1 已放在 ~/work/gradle-8.11.1；系统配置未改。
