@@ -28,6 +28,8 @@ func _ready() -> void:
 	add_child(_terrain())
 	add_child(_landmarks())
 	_armies()
+	_clouds()
+	_labels()
 	var cam := Orbit.new()
 	cam.pan_mode = true
 	cam.pitch = -58.0
@@ -186,7 +188,7 @@ func _armies() -> void:
 	flags.transform_format = MultiMesh.TRANSFORM_3D
 	flags.use_colors = true
 	var fm := BoxMesh.new()
-	fm.size = Vector3(4.0, 2.4, 0.2)
+	fm.size = Vector3(6.0, 3.6, 0.25)
 	var fmat := StandardMaterial3D.new()
 	fmat.vertex_color_use_as_albedo = true
 	fm.material = fmat
@@ -199,17 +201,74 @@ func _armies() -> void:
 			groups.append([i, p + Vector2(cos(ang), sin(ang)) * 18.0])
 	soldiers.instance_count = groups.size() * 5
 	flags.instance_count = groups.size()
-	var fit := Prefab.fit("disciple_outer", 3.4)
+	var fit := Prefab.fit("disciple_outer", 5.0)
 	for g in groups.size():
 		var reg: int = groups[g][0]
 		var c: Vector2 = groups[g][1]
 		for s in 5:
-			var o := Vector2((s % 3 - 1) * 1.8, (s / 3) * 1.8)
+			var o := Vector2((s % 3 - 1) * 2.6, (s / 3) * 2.6)
 			var pos := Vector3(c.x + o.x, _gy(c.x + o.x, c.y + o.y), c.y + o.y)
 			soldiers.set_instance_transform(g * 5 + s, Transform3D(Basis(Vector3.UP, reg * 0.7), pos) * fit)
-		flags.set_instance_transform(g, Transform3D(Basis(), Vector3(c.x + 1.2, _gy(c.x, c.y) + 6.0, c.y - 1.0)))
+		flags.set_instance_transform(g, Transform3D(Basis(), Vector3(c.x + 1.2, _gy(c.x, c.y) + 8.5, c.y - 1.0)))
 		flags.set_instance_color(g, TINTS[reg])
 	for mm in [soldiers, flags]:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		add_child(mmi)
+
+
+const NAMES := ["浮空仙门", "大周皇朝", "焚香谷", "金莲寺", "散修盟", "天剑宗", "万兽山", "玄女宫", "血煞教"]
+var _tags: Array = []
+var _cam: Camera3D
+
+
+## 云：一个 MultiMesh，1 次绘制，高空漂浮
+func _clouds() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Prefab.get_mesh("fx_cloud_puff")
+	mm.instance_count = 18
+	for i in 18:
+		var x := (_hash(i, 77) - 0.5) * SIZE * 0.9
+		var z := (_hash(i, 91) - 0.5) * SIZE * 0.9
+		var w := 16.0 + _hash(i, 3) * 14.0
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 1.3), Vector3(x, 26.0 + _hash(i, 9) * 8.0, z)) * Prefab.fit("fx_cloud_puff", w, true))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Clouds"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+
+## 势力名：画在 2D 层，不占 3D draw call，每帧按镜头投影
+func _labels() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = -1
+	add_child(layer)
+	var font := load("res://fonts/wenkai.ttf") as FontFile
+	for i in CENTERS.size():
+		var l := Label.new()
+		l.text = NAMES[i]
+		l.add_theme_font_override("font", font)
+		l.add_theme_font_size_override("font_size", 26 if i == 0 else 22)
+		l.add_theme_color_override("font_color", Color(1, 0.97, 0.88))
+		l.add_theme_color_override("font_outline_color", TINTS[i].darkened(0.55))
+		l.add_theme_constant_override("outline_size", 8)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(l)
+		var p: Vector2 = CENTERS[i]
+		var y := 34.0 if i == 0 else _gy(p.x, p.y) + 24.0
+		_tags.append([l, Vector3(p.x, y, p.y)])
+
+
+func _process(_d: float) -> void:
+	if _cam == null:
+		_cam = get_viewport().get_camera_3d()
+		if _cam == null:
+			return
+	for t in _tags:
+		var l: Label = t[0]
+		var w: Vector3 = t[1]
+		l.visible = not _cam.is_position_behind(w)
+		if l.visible:
+			l.position = _cam.unproject_position(w) - l.size * 0.5
