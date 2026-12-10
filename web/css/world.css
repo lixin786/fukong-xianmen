@@ -58,7 +58,7 @@ body.world.land #wtop{right:auto;max-width:60vw}
 @media (min-width:900px){body.world:not(.mob) #wsheet{left:auto;width:440px;right:12px;bottom:84px;border-radius:16px;max-height:calc(100vh - 160px)}body.world:not(.mob) #wsheet{transform:translateX(120%)}body.world:not(.mob) #wsheet.open{transform:none}}
 
 /* v6.9.2 大地图首次指引 */
-#wGuide{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat,0px) + 64px);z-index:12;width:min(340px,92vw);padding:10px 12px;font-size:13px;line-height:1.55;box-sizing:border-box}
+#wGuide{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat,0px) + 100px);z-index:12;width:min(340px,92vw);padding:10px 12px;font-size:13px;line-height:1.55;box-sizing:border-box}
 #wGuide p{margin:4px 0}#wGuide b{color:var(--gold,#e8c36a)}#wGuide .btn{margin-top:6px;min-height:36px;width:100%}
-body:not(.world) #wGuide{display:none}
+
 .wtut{border:1px dashed rgba(232,195,106,.5);border-radius:8px;padding:6px 8px}

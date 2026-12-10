@@ -174,7 +174,7 @@ ui.showAuction=showAuction;
 function mapGuide(){var w=W(),tut=w.tut||(w.tut={});if(tut.map||$('wGuide'))return;tut.map=1;
   var el=document.createElement('div');el.id='wGuide';el.className='panel';
   el.innerHTML='<b>🗺️ 初入九州</b><p>• 点某一州可查看并<b>派遣弟子</b>（跑商、历练、出使），结果写入弟子小传。</p><p>• 底部「💰 坊市」买卖各州特产，低买高卖；「⚔️ 势力」结交或宣战。</p><p>• 出现「❗ 事件」时点它作出决断；「🏯 回宗」返回仙山。</p><button class="btn primary" id="wGuideOK">知道了</button>';
-  document.body.appendChild(el);$('wGuideOK').onclick=function(){el.remove()};setTimeout(function(){if(el.parentNode)el.remove()},30000);var iv=setInterval(function(){if(!el.parentNode){clearInterval(iv);return}if(!document.body.classList.contains('world')){el.remove();clearInterval(iv)}},400)}
+  document.body.appendChild(el);$('wGuideOK').onclick=function(){el.remove()};setTimeout(function(){if(el.parentNode)el.remove()},30000);var seen=0,iv=setInterval(function(){if(!el.parentNode){clearInterval(iv);return}var on=!!(window.__XW&&window.__XW.active);if(on)seen=1;else if(seen){el.remove();clearInterval(iv)}},400)}
 ui.mapGuide=mapGuide;
 ui.frame=function(dt){var w=W();hudT+=dt;if(hudT>0.5){hudT=0;ui.hud()}
   if(!(w.tut&&w.tut.map))mapGuide();
