@@ -44,7 +44,7 @@ with sync_playwright() as p:
     mist2 = pg.evaluate("async()=>{let m=null;window.__game.scene.traverse(o=>{if(o.isPoints&&o.material.size===16)m=o});for(let k=0;k<160&&m.visible;k++)await new Promise(r=>setTimeout(r,250));return m.visible}")
     ok('mist_hidden_when_clear', not mist2)
     # 雷劫
-    tr = pg.evaluate("""async()=>{const X=window.__XF,g=window.__game,d=g.S.disciples[0];d.realm=3;let lines=0;X.onBreak(d,true);const t0=X.trib;
+    tr = pg.evaluate("""async()=>{const X=window.__XF,g=window.__game,d=g.S.disciples[0];const v=new THREE.Vector3();d.mesh.getWorldPosition(v);let lines=0;X.tribulation(v,3);const t0=X.trib;/* 直接调雷劫：改 realm 而不走突破流程会让弟子状态不完整 */
       await new Promise(r=>setTimeout(r,1500));g.scene.traverse(o=>{if(o.isLine&&!o.isLineSegments&&o.material.blending===THREE.AdditiveBlending)lines++});const t1=X.trib;
       for(let k=0;k<160&&X.trib>0;k++)await new Promise(r=>setTimeout(r,250));return {t0,t1,lines,t2:X.trib}}""")
     ok('tribulation_bolts', tr['t0'] > 1 and tr['lines'] >= 4, tr)

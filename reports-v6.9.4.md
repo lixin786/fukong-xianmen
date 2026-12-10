@@ -23,7 +23,7 @@
 宗门 +2～8 次来自长老人物（性能场景主峰有大殿）与彩画檐带；大地图不变。三角形：大地图 9.6k→37k（首领每位约 5.4k 面、山河），横屏宗门发达 32.4 万→33.6 万。APK 2,084,226→2,215,430 B（人物数据约 37 万字符）。
 
 ## 测试
-func、world、ai、release、onboarding、perf（BUDGET OK）、lod 7/7、keypolicy、aihttp、balance（LEVEL>=4、INVARIANTS OK）在全量脚本中通过。art_test 在全量脚本里首次运行有 2 项失败（软件渲染帧率极低，按真实时间等动画导致误判），改为手动推进动画时间、轮询天气淡入淡出后单独复跑 13/13 通过；功能代码在两次之间没有改动。
+func、world、ai、release、onboarding、perf（BUDGET OK）、lod 7/7、keypolicy、aihttp、balance（LEVEL>=4、INVARIANTS OK）在全量脚本中通过。art_test 在全量脚本里首次运行有 2 项失败（软件渲染帧率极低，按真实时间等动画导致误判），改为手动推进动画时间、轮询天气淡入淡出后单独复跑 13/13 通过；功能代码在两次之间没有改动。雷劫用例改为直接调用 `XF.tribulation`（只改 realm 不走突破流程会让弟子状态出现 NaN，这是测试写法问题，正常突破不受影响）。
 
 ## 未验证
 - **没有真机或模拟器运行。** 0-2（骁龙 7 系 45fps）仍需设备；蒙皮动画与 GPU 雨在手机上的帧时间未测。
