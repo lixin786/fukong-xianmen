@@ -13,7 +13,7 @@ const RIVER := [Vector2(-120, -25), Vector2(-55, -28), Vector2(-22, 12), Vector2
 
 
 func _ready() -> void:
-	Look.setup(self, Color(0.55, 0.72, 0.9), 0.00035, 260.0)
+	Look.setup(self, Color(0.55, 0.72, 0.9), 0.00025, 200.0)
 	for ch in get_children():
 		if ch is WorldEnvironment:
 			var env: Environment = ch.environment
@@ -23,6 +23,8 @@ func _ready() -> void:
 			env.adjustment_saturation = 1.15
 		elif ch is DirectionalLight3D:
 			ch.light_energy = 1.4
+			ch.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+			ch.shadow_blur = 0.6
 	add_child(_terrain())
 	add_child(_landmarks())
 	_armies()
@@ -96,7 +98,11 @@ func height(x: float, z: float) -> float:
 	var h := (_fbm(x * 0.018, z * 0.018) - 0.42) * 9.0 + 2.2
 	var r := _region(p)
 	var border := clampf(1.0 - (r.z - r.y) / 16.0, 0.0, 1.0)
-	h += border * border * (5.0 + 11.0 * _fbm(x * 0.06 + 7.0, z * 0.06))
+	# 山脊沿边界断续起伏：低频噪声决定山段与缺口，高频噪声做峰谷
+	var seg := smoothstep(0.32, 0.62, _fbm(x * 0.035 + 31.0, z * 0.035 - 17.0))
+	var peaks := 3.0 + 14.0 * pow(_fbm(x * 0.09 + 7.0, z * 0.09), 1.6)
+	var wide := clampf(1.0 - (r.z - r.y) / (12.0 + 10.0 * _noise(x * 0.05, z * 0.05)), 0.0, 1.0)
+	h += wide * wide * peaks * (0.25 + 0.75 * seg) + border * 0.0
 	h = minf(h, lerpf(-1.6, h, smoothstep(2.5, 7.0, _river_dist(p))))
 	var e := maxf(absf(x), absf(z)) / (SIZE * 0.5)
 	h -= smoothstep(0.82, 1.0, e) * 14.0
@@ -156,9 +162,9 @@ func _landmarks() -> MeshInstance3D:
 	c.add("hall_main", Prefab.place("hall_main", 5.0, Vector3(0, top - 1.2, 0)))
 	for i in range(1, CENTERS.size()):
 		var p: Vector2 = CENTERS[i]
-		c.add(LEADERS[i], Prefab.place(LEADERS[i], 14.0, Vector3(p.x, _gy(p.x, p.y), p.y), 180.0))
+		c.add(LEADERS[i], Prefab.place(LEADERS[i], 20.0, Vector3(p.x, _gy(p.x, p.y), p.y), 180.0))
 		var city := "pagoda" if i % 2 else "hall_small"
-		c.add(city, Prefab.place(city, 7.0, Vector3(p.x + 9, _gy(p.x + 9, p.y - 4), p.y - 4), i * 40.0))
+		c.add(city, Prefab.place(city, 10.0, Vector3(p.x + 12, _gy(p.x + 12, p.y - 5), p.y - 5), i * 40.0))
 	var n := 0
 	var k := 0
 	while n < 70 and k < 600:
