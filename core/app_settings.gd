@@ -4,7 +4,7 @@ extends RefCounted
 ## 键：volume 音量 / quality 画质 / vibrate 振动 / font_scale 字体 / colorblind 色弱友好。
 
 const PATH := "user://settings.json"
-const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind"]
+const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted"]
 const QUALITIES := ["low", "medium", "high"]
 
 static var _d: Dictionary = {}
@@ -12,7 +12,7 @@ static var _loaded := false
 
 
 static func defaults() -> Dictionary:
-	return {"volume": 0.8, "quality": "medium", "vibrate": true, "font_scale": 1.0, "colorblind": false}
+	return {"volume": 0.8, "quality": "medium", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false}
 
 
 static func load_settings() -> void:
@@ -30,6 +30,7 @@ static func load_settings() -> void:
 	_d["vibrate"] = bool(_d.get("vibrate", true))
 	_d["font_scale"] = clampf(float(_d.get("font_scale", 1.0)), 0.85, 1.3)
 	_d["colorblind"] = bool(_d.get("colorblind", false))
+	_d["muted"] = bool(_d.get("muted", false))
 
 
 static func _persist() -> void:
@@ -54,7 +55,7 @@ static func setv(k: String, v: Variant) -> void:
 			v = clampf(float(v), 0.85, 1.3)
 		"quality":
 			v = str(v) if str(v) in QUALITIES else "medium"
-		"vibrate", "colorblind":
+		"vibrate", "colorblind", "muted":
 			v = bool(v)
 	_d[k] = v
 	_persist()

@@ -167,6 +167,7 @@ func _ready() -> void:
 	if runtime != null and not runtime.offline_summary.is_empty():
 		_show_offline_summary(runtime.offline_summary)
 	apply_settings(false)
+	AudioKit.ensure(get_tree())
 func _show_offline_summary(s: Dictionary) -> void:
 	var lines: Array = []
 	lines.append("你离开了约 %d 小时，离线推进 %d 天（每日上限 3 天）：" % [int(s.get("away_hours", 0)), int(s.get("days", 0))])
@@ -250,6 +251,8 @@ func execute(id: String, p: Dictionary = {}) -> Dictionary:
 		ErrorLog.push("action", str(id) + "：" + str(result.get("txt", result.get("err", "失败"))))
 	if runtime.state["ach"].size() > ach_before and AppSettings.get_b("vibrate") and Input.has_method("vibrate_handheld"):
 		Input.vibrate_handheld(60)
+	if runtime.state["ach"].size() > ach_before:
+		AudioKit.sfx("ach")
 	status.text = ("✓ " if result.get("ok", false) else "⚠ ") + str(result.get("txt", result.get("err", "操作完成")))
 	status.add_theme_color_override("font_color", _ok_color() if result.get("ok", false) else _bad_color())
 	if result.get("compensation",false):
@@ -777,7 +780,7 @@ func settings_page() -> void:
 	vol.value = AppSettings.get_f("volume")
 	vol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vol.custom_minimum_size = Vector2(0, 36)
-	vol.value_changed.connect(func(v: float): AppSettings.setv("volume", v))
+	vol.value_changed.connect(func(v: float): AppSettings.setv("volume", v); AudioKit.refresh())
 	content.add_child(vol)
 	label("画质（MSAA）")
 	var q := OptionButton.new()
@@ -806,6 +809,11 @@ func settings_page() -> void:
 	cbx.button_pressed = AppSettings.get_b("colorblind")
 	cbx.toggled.connect(func(on: bool): AppSettings.setv("colorblind", on); apply_settings())
 	content.add_child(cbx)
+	var mute := CheckBox.new()
+	mute.text = "静音（BGM + 提示音）"
+	mute.button_pressed = AppSettings.get_b("muted")
+	mute.toggled.connect(func(on: bool): AppSettings.setv("muted", on); AudioKit.refresh())
+	content.add_child(mute)
 	heading("错误日志（%d 条，环形上限 %d）" % [ErrorLog.size(), ErrorLog.CAP])
 	if ErrorLog.size() == 0:
 		label("暂无错误记录。")
@@ -814,6 +822,7 @@ func settings_page() -> void:
 		label("…仅显示最近30条，复制可得全部。")
 	button(content, "一键复制日志", func(): DisplayServer.clipboard_set(ErrorLog.text()); status.text = "日志已复制（%d 条）" % ErrorLog.size(), "copy_errlog")
 	button(content, "清空日志", func(): ErrorLog.clear(); render(), "clear_errlog")
+	button(content, "试听提示音", func(): status.text = "已播放提示音" if AudioKit.sfx("click") else "提示音素材未就绪（风格未定；预期 res://audio/sfx_click.ogg）", "sfx_preview")
 
 
 func preview_contract(f:int)->void:
