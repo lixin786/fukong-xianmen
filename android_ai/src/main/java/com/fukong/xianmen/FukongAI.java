@@ -1,5 +1,6 @@
 package com.fukong.xianmen;
 import android.app.Activity;
+import android.content.Intent;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONObject;
@@ -56,6 +57,23 @@ public final class FukongAI extends GodotPlugin {
     (rid,text)->{if(pending.contains(rid))emitSignal("http_chunk",rid,text);},
     (rid,status,text,error)->{pending.remove(rid);emitSignal("http_done",rid,status,status>=200&&status<300?text:"",status<0?"请求未完成":status>=300?"HTTP "+status:"");});
   } catch(Exception ex) {pending.remove(id);emitSignal("http_done",id,-4,"","Key 或请求头配置无效");}
+ }
+ /** System share sheet (text/plain). No permissions required. */
+ @UsedByGodot public String shareText(String title, String text) {
+  try {
+   Activity a = godot.getActivity();
+   if (a == null) return "error:no-activity";
+   Intent i = new Intent(Intent.ACTION_SEND);
+   i.setType("text/plain");
+   i.putExtra(Intent.EXTRA_SUBJECT, title);
+   i.putExtra(Intent.EXTRA_TEXT, text);
+   a.startActivity(Intent.createChooser(i, title));
+   return "ok";
+  } catch (Exception e) { return "error:" + e.getClass().getSimpleName(); }
+ }
+ /** Save into public Downloads via MediaStore (API29+, no storage permission). */
+ @UsedByGodot public String saveDownloads(String filename, String text) {
+  return MediaStoreWriter.save(godot.getContext(), filename, text);
  }
  @Override public void onMainDestroy(){for(Integer id:pending)http.cancel(id);http.shutdown();pending.clear();}
 }

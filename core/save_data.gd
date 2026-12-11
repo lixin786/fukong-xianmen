@@ -6,6 +6,7 @@ extends RefCounted
 
 const SAVE_KEY := "xianxia-floating-sect-v1"
 const SAVE_VER := 4
+const SLOT_N := 3
 const MAXLVL := 5
 const REALM_N := 6
 const SECT_MAX := 5
@@ -194,6 +195,39 @@ static func _write(name: String, text: String) -> bool:
 	f.store_string(text)
 	f.close()
 	return DirAccess.rename_absolute(tmp, _p(name)) == OK
+
+## ---- 多存档位（4c）：独立文件、与主存档完全同格式；槽1 即主存档。 ----
+static func slot_key(n: int) -> String:
+	return SAVE_KEY if n <= 1 else "%s-slot%d" % [SAVE_KEY, n]
+
+static func slot_write(n: int, text: String) -> bool:
+	return _write(slot_key(n), text)
+
+static func slot_read(n: int) -> String:
+	return _read(slot_key(n))
+
+static func slot_clear(n: int) -> bool:
+	if n <= 1:
+		return false  # 槽1 = 主存档，禁止从槽位界面删除
+	var key := slot_key(n)
+	if not FileAccess.file_exists(_p(key)):
+		return true
+	return DirAccess.remove_absolute(_p(key)) == OK
+
+## 仅读元数据（原始 JSON 直读，不经 migrate/apply）：空槽返回 {}，损坏返回 {corrupt:true}。
+static func slot_info(n: int) -> Dictionary:
+	var raw := _read(slot_key(n))
+	if raw.is_empty():
+		return {}
+	var j := JSON.new()
+	if j.parse(raw) != OK or typeof(j.data) != TYPE_DICTIONARY:
+		return {"corrupt": true}
+	var d: Dictionary = j.data
+	if _int(d.get("v"), 0) < 1:
+		return {"corrupt": true}
+	var disc: Array = d.get("disciples") if typeof(d.get("disciples")) == TYPE_ARRAY else []
+	return {"day": _int(d.get("day"), 1), "level": _int(d.get("level"), 1),
+		"disc": disc.size(), "savedAt": _int(d.get("savedAt"), 0), "v": _int(d.get("v"), 0)}
 
 
 static var _last_bak := 0

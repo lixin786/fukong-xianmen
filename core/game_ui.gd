@@ -646,6 +646,94 @@ func save_page() -> void:
 		confirmation.dialog_text="确认载入此存档并替换当前进度？请先导出备份。"
 		confirmation.popup_centered(Vector2i(520,220))
 	,"import_json")
+	heading("多存档位（槽1 = 当前进度，每30秒自动保存）")
+	for n in range(1, SaveData.SLOT_N + 1):
+		var info := SaveData.slot_info(n)
+		var desc := "空"
+		if info.get("corrupt", false):
+			desc = "损坏（可先导出到文本框再删除）"
+		elif not info.is_empty():
+			desc = "第 %d 日 · 弟子 %d · 等级 %d" % [int(info["day"]), int(info["disc"]), int(info["level"])]
+		label("槽%d · %s" % [n, desc])
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		button(row, "存入", _slot_save.bind(n), "slot_save%d" % n)
+		button(row, "读取", _slot_load.bind(n), "slot_load%d" % n)
+		button(row, "导出到文本框", _slot_export.bind(n), "slot_export%d" % n)
+		if n > 1:
+			button(row, "删除", _slot_del.bind(n), "slot_del%d" % n)
+	heading("导出与分享（不申请任何存储权限）")
+	label("安卓：系统分享 / 保存到「下载」（MediaStore，API29+）；桌面：剪贴板 / 导出到文件。")
+	button(content, "分享当前存档", _share_current, "share_save")
+	button(content, "保存当前存档到下载", _save_downloads, "save_dl")
+	if OS.get_name() != "Android":
+		button(content, "导出到文件…", _export_file_dialog, "export_file")
+
+func _slot_save(n: int) -> void:
+	if n <= 1:
+		status.text = "已保存到槽1（主存档）" if runtime.save_game() else "保存失败"
+	else:
+		status.text = ("已存入槽%d" % n) if SaveData.slot_write(n, runtime.export_game()) else ("槽%d写入失败" % n)
+	render()
+
+func _slot_load(n: int) -> void:
+	if SaveData.slot_read(n).is_empty():
+		status.text = "槽%d为空" % n
+		return
+	pending = func():
+		runtime.save_game()
+		team.clear()
+		execute("import", {"text": SaveData.slot_read(n)})
+	confirmation.dialog_text = "读取槽%d？当前进度会先保存到槽1，再以槽%d内容继续。" % [n, n]
+	confirmation.popup_centered(Vector2i(560, 220))
+
+func _slot_export(n: int) -> void:
+	var raw := SaveData.slot_read(n)
+	if raw.is_empty():
+		status.text = "槽%d为空" % n
+		return
+	import_box.text = raw
+	status.text = "槽%d已导出到文本框" % n
+
+func _slot_del(n: int) -> void:
+	if n <= 1:
+		return
+	pending = func():
+		SaveData.slot_clear(n)
+		render()
+	confirmation.dialog_text = "删除槽%d？不可恢复。" % n
+	confirmation.popup_centered(Vector2i(480, 200))
+
+func _share_current() -> void:
+	var r := ShareKit.share("浮空仙门存档", runtime.export_game())
+	if not bool(r.get("ok", false)):
+		status.text = str(r.get("err", "分享失败"))
+	elif str(r.get("how", "")) == "intent":
+		status.text = "已调起系统分享"
+	else:
+		status.text = "已复制到剪贴板（系统分享不可用，已降级）"
+
+func _save_downloads() -> void:
+	var fname := "浮空仙门-存档-%s.json" % Time.get_date_string_from_system()
+	var r := ShareKit.save_downloads(fname, runtime.export_game())
+	status.text = ("已保存到下载：" + fname) if bool(r.get("ok", false)) else str(r.get("err", "保存失败"))
+
+var _file_dialog: FileDialog
+
+func _export_file_dialog() -> void:
+	if _file_dialog == null:
+		_file_dialog = FileDialog.new()
+		_file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+		_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_file_dialog.filters = PackedStringArray(["*.json ; JSON 存档"])
+		_file_dialog.file_selected.connect(_on_export_file)
+		root.add_child(_file_dialog)
+	_file_dialog.current_file = "浮空仙门-存档.json"
+	_file_dialog.popup_centered_ratio(0.75)
+
+func _on_export_file(path: String) -> void:
+	var r := ShareKit.save_file(path, runtime.export_game())
+	status.text = ("已写入 " + path) if bool(r.get("ok", false)) else str(r.get("err", "写入失败"))
 
 func preview_contract(f:int)->void:
 	var offer:=runtime.world.contract_offer(f)
