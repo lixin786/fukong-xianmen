@@ -25,6 +25,6 @@ Kenney 包内 License.txt / license.txt 原文均为 CC0 1.0（Creative Commons 
 ## 既有素材（v22 已在包内，已补登记）
 | 路径 | 来源 | 许可 |
 |---|---|---|
-| fonts/wenkai.ttf | 霞鹜文楷（LXGW WenKai）子集，woff2 转 ttf | SIL OFL 1.1，全文 fonts/OFL.txt |
+| fonts/wenkai.ttf | 霞鹜文楷 LXGW WenKai v1.530 Medium（https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530，源文件 sha256 f4b8a34d…）子集：游戏源码与数据用到的全部字符 + GB2312 一级 3755 字 + 标点，共 4068 字；由 tools/make_font_subset.py 生成。按 OFL 保留字体名条款，子集家族名改为「Fukong Kai」 | SIL OFL 1.1，全文 fonts/OFL.txt；可商用、可随游戏分发，不得单独作为字体出售 |
 | models/*.glb | 项目原创素材（README.md 注明，来自 art-assets/LICENSE-ASSETS.md，该文件不在本包内） | 项目自有；原始许可文件缺失，未能二次核对 |
 | icon.svg | 项目自制图标 | 项目自有 |

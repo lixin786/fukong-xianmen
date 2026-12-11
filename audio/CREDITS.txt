@@ -5,3 +5,5 @@
 - Interface Sounds https://opengameart.org/content/interface-sounds
 - RPG Sound Pack（50 RPG sound effects） https://opengameart.org/content/50-rpg-sound-effects
 以上均经重新编码为 OGG、归一化响度并加淡入淡出。
+字体（SIL OFL 1.1）
+- 霞鹜文楷 LXGW WenKai v1.530，作者 LXGW https://github.com/lxgw/LxgwWenKai （游戏内为改名子集「Fukong Kai」）
