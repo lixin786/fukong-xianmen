@@ -11,9 +11,15 @@ var _timer := 0.0
 var _press := Vector2.ZERO
 var _points: Dictionary = {}
 var sky_look: SkyLook
+var scenery: SectScenery
+var _isl_tiles: Dictionary = {}
+const SEA_Y := -42.0
 const MODELS := {"hall":"hall_main","field":"spirit_field","wood":"willow_tree","mine":"spirit_stone","dorm":"hall_small","tree":"pine_tree","lamp":"stone_lantern","array":"sword_platform","train":"sword_platform","pond":"lotus","alchemy":"alchemy_furnace","forge":"alchemy_furnace","library":"library_pavilion","shield":"gate_paifang","pillar":"spirit_stone","gate":"gate_paifang","market":"hall_small","beast":"beast_qilin","mystic":"cave_mansion","tele":"sword_platform","resonance":"incense_burner","corridor":"hall_small","crystal":"spirit_stone","shanmen":"gate_paifang","bell":"bell_tower","lingguan":"library_pavilion","arena":"sword_platform","merit":"hall_small","chuangong":"library_pavilion","law":"hall_small","ancestor":"pagoda","cave":"cave_mansion"}
 func _ready() -> void:
-	sky_look=SkyLook.create(self,"sect",-34.0,110.0)
+	sky_look=SkyLook.create(self,"sect",SEA_Y,110.0)
+	scenery=SectScenery.new()
+	scenery.name="Scenery"
+	add_child(scenery)
 	refresh_state()
 	var cam:=Orbit.new()
 	cam.target=Vector3(0,ground(0,0)+1,2)
@@ -21,6 +27,8 @@ func _ready() -> void:
 	cam.max_d=240
 	cam.pan_mode=true
 	cam.min_d=15
+	var cd:=OS.get_environment("FUKONG_CAMDIST")
+	if cd!="":cam.dist=float(cd)
 	add_child(cam)
 func state_signature() -> String:
 	if runtime==null:return ""
@@ -43,13 +51,7 @@ func refresh_state() -> void:
 	_points.clear()
 	var composer:=Composer.new()
 	var data:=SectSim.load_data()
-	for i in runtime.state["owned"].size():
-		if not runtime.state["owned"][i]:continue
-		var island:Dictionary=data["islands"][i]
-		var size:=40.0 if i==0 else 24.0
-		var xf:=Transform3D(Basis(),Vector3(island["cx"]*2,0,island["cz"]*2))*Prefab.fit("floating_island",size,true)
-		composer.add("floating_island",xf)
-		_index_ground(Prefab.get_mesh("floating_island"),xf)
+	_build_islands(data)
 	for b in runtime.state["buildings"]:
 		var model:String=MODELS.get(b["type"],"hall_small")
 		var def:Dictionary=runtime.sim.B[b["type"]]
@@ -88,9 +90,11 @@ func refresh_state() -> void:
 		if d.get("away",false):continue
 		var island:int=int(d.get("isl",0))
 		if island<0 or island>=data["islands"].size() or not runtime.state["owned"][island]:island=0
-		var isl:Dictionary=data["islands"][island]
-		var x:float=(isl["cx"]+sin(d["seed"]*17)*6)*2
-		var z:float=(isl["cz"]+cos(d["seed"]*13)*6)*2
+		# v26：弟子站在本岛真实地块上（岛形改为按地块生成后，原来的固定偏移可能落到岛外）
+		var tl: Array = _isl_tiles.get(island, [])
+		var tt: Vector2i = tl[int(absf(d["seed"]) * 7919.0) % tl.size()] if not tl.is_empty() else Vector2i(0, 0)
+		var x:float=tt.x*2+sin(d["seed"]*17)*0.6
+		var z:float=tt.y*2+cos(d["seed"]*13)*0.6
 		var model:String="disciple_true" if d["rank"]>=3 else ("disciple_inner" if d["rank"]>=2 else "disciple_outer")
 		composer.add(model,Prefab.place(model,1.5,Vector3(x,ground(x,z),z),d["seed"]*180))
 		count+=1
@@ -99,6 +103,8 @@ func refresh_state() -> void:
 	_live.add_child(composer.build("Entities"))
 func _process(delta:float)->void:
 	_timer+=delta
+	var wf:=_live.get_node_or_null("Waterfall") if _live!=null else null
+	if wf!=null:(wf.material_override as ShaderMaterial).set_shader_parameter("t",Time.get_ticks_msec()/1000.0)
 	if _timer>=0.5:
 		_timer=0
 		refresh_state()
@@ -153,3 +159,62 @@ func ground(x: float, z: float) -> float:
 		if w1 >= 0.0 and w2 >= 0.0 and w3 >= 0.0:
 			best = maxf(best, w1 * a.y + w2 * b.y + w3 * c.y)
 	return best if best > -INF else 0.0
+
+
+## v26：按地块生成所有已拥有的浮岛（一个网格），外沿花草、灵桥（连主峰）、主峰瀑布
+func _build_islands(data: Dictionary) -> void:
+	_isl_tiles.clear()
+	for t in data["tiles"]:
+		var i := int(t[2])
+		if not _isl_tiles.has(i):
+			_isl_tiles[i] = []
+		_isl_tiles[i].append(Vector2i(int(t[0]), int(t[1])))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rims: Array = []
+	var cens: Array = []
+	var info := {}
+	for i in runtime.state["owned"].size():
+		if not runtime.state["owned"][i] or not _isl_tiles.has(i):
+			continue
+		var r: Dictionary = IslandGen.build_into(st, _isl_tiles[i], 11.0 + i * 5.0, 1.0 if i == 0 else 0.75)
+		info[i] = r
+		rims.append(r["rim"])
+		cens.append(r["centroid"])
+		_tris.append_array(r["top_tris"])
+	var mi := MeshInstance3D.new()
+	mi.name = "Islands"
+	var mesh := st.commit()
+	mesh.surface_set_material(0, IslandGen.material())
+	mi.mesh = mesh
+	_live.add_child(mi)
+	_live.add_child(SectDeco.tufts(rims, cens))
+	if info.size() > 1 and info.has(0):
+		var bs := SurfaceTool.new()
+		bs.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n := 0
+		for i in info:
+			if i == 0:
+				continue
+			var e: Array = SectDeco.bridge_ends(info[0]["rim"], info[i]["rim"], info[0]["centroid"], info[i]["centroid"])
+			SectDeco.bridge(bs, e[0], e[1])
+			n += 1
+		var bm := bs.commit()
+		bm.surface_set_material(0, IslandGen.material())
+		var bi := MeshInstance3D.new()
+		bi.name = "Bridges"
+		bi.mesh = bm
+		bi.set_meta("bridge_count", n)
+		_live.add_child(bi)
+	if info.has(0):
+		var rim: PackedVector3Array = info[0]["rim"]
+		var c: Vector3 = info[0]["centroid"]
+		var best := -INF
+		var bp := Vector3.ZERO
+		for p in rim:
+			var sc := (p.x - c.x) * 0.75 + (p.z - c.z)
+			if sc > best:
+				best = sc
+				bp = p
+		var out := Vector3(bp.x - c.x, 0, bp.z - c.z).normalized()
+		_live.add_child(SectDeco.waterfall(bp, out, SEA_Y))
