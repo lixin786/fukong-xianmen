@@ -30,6 +30,7 @@ func go(which: String) -> void:
 	if _cur:
 		_cur.queue_free()
 	_which = which
+	AudioKit.scene("sect" if which == "sect" else "map")
 	var t0 := Time.get_ticks_msec()
 	_cur = SECT.new() if which == "sect" else MAP.new()
 	_cur.runtime = runtime

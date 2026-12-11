@@ -126,7 +126,12 @@ class H(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-cache')
         self.send_header('Content-Length', str(len(payload))); self.end_headers()
         try:
-            self.wfile.write(payload); self.wfile.flush()
+            if delay > 0:
+                # v23：slowstream 仍带 Content-Length，但逐帧间隔 delay 秒写出（原生流式中途取消测试需要真实间隔）
+                for fr in frames:
+                    self.wfile.write(fr); self.wfile.flush(); time.sleep(delay)
+            else:
+                self.wfile.write(payload); self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             LOG.append({"aborted": True, "t": time.time()})
 

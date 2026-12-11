@@ -2,9 +2,10 @@
 # 导出 + release 签名 + 核对（签名信息只从 fukong-app/signing 读，不进本仓库）
 cd "$(dirname "$0")/.."; source ~/.bashrc
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
-A=~/handoff-v6.9.6/浮空仙门-v6.9.6-开发交接包/03-源码/fukong-app; BT=$ANDROID_HOME/build-tools/35.0.0
+# 签名目录 = $A/signing（不进仓库）；可用环境变量 FUKONG_APP_DIR 覆盖 $A
+A="${FUKONG_APP_DIR:-$HOME/handoff-v6.9.6/浮空仙门-v6.9.6-开发交接包/03-源码/fukong-app}"; BT=$ANDROID_HOME/build-tools/35.0.0
 mkdir -p build; rm -f build/fukong-godot-proto*.apk
-timeout 400 ~/godot/godot --headless --path . --export-release "Android" build/fukong-godot-proto.apk > build/export.log 2>&1; echo "export=$?"
+timeout ${EXPORT_TIMEOUT:-1500} ~/godot/godot --headless --path . --export-release "Android" build/fukong-godot-proto.apk > build/export.log 2>&1; echo "export=$?"
 $BT/zipalign -c -P 16 4 build/fukong-godot-proto.apk >/dev/null || { $BT/zipalign -f -P 16 4 build/fukong-godot-proto.apk build/t.apk && mv build/t.apk build/fukong-godot-proto.apk; }
 ( set -a; . $A/signing/keystore.properties; set +a; "$BT/apksigner" sign --ks "$A/signing/$storeFile" --ks-key-alias "$keyAlias" --ks-pass env:storePassword --key-pass env:keyPassword --out build/fukong-godot-proto-signed.apk build/fukong-godot-proto.apk ) >/dev/null 2>&1; echo "sign=$?"
 $BT/apksigner verify --print-certs -v build/fukong-godot-proto-signed.apk 2>/dev/null | grep -E "v2 scheme|v3 scheme \(|certificate SHA-256"

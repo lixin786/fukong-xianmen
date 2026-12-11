@@ -15,6 +15,8 @@ const CENTERS := [Vector2(0, 0), Vector2(-70, -60), Vector2(10, -80), Vector2(75
 	Vector2(80, 15), Vector2(-60, 75), Vector2(5, 85), Vector2(70, 78)]
 const TINTS := [Color(0.95, 0.8, 0.4), Color(0.8, 0.3, 0.3), Color(0.9, 0.55, 0.25), Color(0.95, 0.85, 0.3),
 	Color(0.55, 0.7, 0.4), Color(0.4, 0.6, 0.85), Color(0.5, 0.75, 0.55), Color(0.75, 0.5, 0.8), Color(0.6, 0.2, 0.25)]
+## 任务9：首领模型高度（原 20，默认缩放下只有二十几像素；v23 放大并转向镜头）
+const LEADER_SIZE := 34.0
 const LEADERS := ["", "leader_dazhou", "leader_fenxiang", "leader_jinlian", "leader_sanxiu",
 	"leader_tianjian", "leader_wanshou", "leader_xuannv", "leader_xuesha"]
 const RIVER := [Vector2(-120, -25), Vector2(-55, -28), Vector2(-22, 12), Vector2(30, 6), Vector2(58, 40), Vector2(120, 52)]
@@ -177,7 +179,7 @@ func _landmarks() -> MeshInstance3D:
 	c.add("hall_main", Prefab.place("hall_main", 5.0, Vector3(0, top - 1.2, 0)))
 	for i in range(1, CENTERS.size()):
 		var p: Vector2 = CENTERS[i]
-		c.add(LEADERS[i], Prefab.place(LEADERS[i], 20.0, Vector3(p.x, _gy(p.x, p.y), p.y), 180.0))
+		c.add(LEADERS[i], Prefab.place(LEADERS[i], LEADER_SIZE, Vector3(p.x, _gy(p.x, p.y), p.y), 0.0))
 		var city := "pagoda" if i % 2 else "hall_small"
 		c.add(city, Prefab.place(city, 10.0, Vector3(p.x + 12, _gy(p.x + 12, p.y - 5), p.y - 5), i * 40.0))
 	var n := 0
@@ -286,7 +288,7 @@ func _labels() -> void:
 		l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		layer.add_child(l)
 		var p:Vector2=CENTERS[i]
-		_tags.append([l,Vector3(p.x,_gy(p.x,p.y)+17,p.y),REGION_AT[i]])
+		_tags.append([l,Vector3(p.x,_gy(p.x,p.y)+LEADER_SIZE+3,p.y),REGION_AT[i]])
 	_live_signature=""
 	refresh_state()
 func _process(delta:float)->void:

@@ -39,8 +39,8 @@ func run_all() -> void:
 	check(k.is_inside_tree(), "kit inside tree")
 
 	# ---- 1. 无素材 → 静默降级 ----
-	check(not k.play_bgm(), "no bgm file -> false, no crash")
-	check(not k.play_sfx("click"), "no sfx file -> false, no crash")
+	check(k.play_bgm(), "bgm loaded (v23 real asset) -> true")
+	check(k.play_sfx("click"), "sfx click loaded -> true")
 	check(not k.play_sfx("no_such"), "unknown sfx name -> false")
 	check(AudioKit._load_any(["res://audio/definitely_missing.ogg"]) == null, "missing path -> null")
 
@@ -49,7 +49,10 @@ func run_all() -> void:
 	AppSettings.setv("muted", false)
 	k.apply_audio()
 	var bgm: AudioStreamPlayer = k._bgm
-	check(absf(bgm.volume_db - linear_to_db(0.5)) < 0.01, "volume 0.5 -> -6.02 dB")
+	if k._tween != null: k._tween.kill()
+	k.fade_db = 0.0
+	k.apply_audio()
+	check(absf(bgm.volume_db - (linear_to_db(0.5) + AudioKit.BGM_TRIM_DB)) < 0.01, "volume 0.5 -> -6.02 dB + bgm trim")
 	AppSettings.setv("muted", true)
 	k.apply_audio()
 	check(bgm.volume_db <= -79.0, "muted -> -80 dB")
@@ -59,7 +62,7 @@ func run_all() -> void:
 	check(bgm.volume_db <= -79.0, "volume 0 -> silence")
 	AppSettings.setv("volume", 1.0)
 	k.apply_audio()
-	check(absf(bgm.volume_db - 0.0) < 0.01, "volume 1 -> 0 dB")
+	check(absf(bgm.volume_db - AudioKit.BGM_TRIM_DB) < 0.01 and absf(k._sfx[0].volume_db - AudioKit.SFX_TRIM_DB) < 0.01, "volume 1 -> 0 dB + trims")
 
 	# ---- 3. 前后台暂停（注入流验证 stream_paused）----
 	var gen := AudioStreamGenerator.new()
@@ -85,6 +88,7 @@ func run_all() -> void:
 	k._bgm.stream_paused = false
 
 	# ---- 4. SFX 池轮转索引 ----
+	k._sfx_i = 0
 	check(k._sfx_i == 0, "sfx index starts 0")
 	k._sfx_i = (k._sfx_i + 1) % k._sfx.size()
 	check(k._sfx_i == 1, "sfx index rotates")

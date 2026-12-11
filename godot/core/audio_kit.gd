@@ -1,15 +1,33 @@
 class_name AudioKit
 extends Node
-## 4e 音频框架：BGM/SFX 加载（可选文件）、音量/静音（接设置页）、前后台自动暂停。
-## 音乐风格未定 → 不内置任何音频文件；路径存在即自动加载，缺失则静默（框架先行）。
-## 预期素材：res://audio/bgm.{ogg,mp3,wav}、res://audio/sfx_{click,ach}.{ogg,wav}。
+## 音频框架：BGM/SFX 加载（缺文件则静默降级）、音量/静音（接设置页）、前后台自动暂停。
 
-const BGM_PATHS := ["res://audio/bgm.ogg", "res://audio/bgm.mp3", "res://audio/bgm.wav"]
+## 任务8：风格「空灵仙侠国风」。BGM 两首（宗门 / 大地图&战争），SFX 10 个；素材全部 CC0，见 docs/assets-license.md。
+const BGM_PATHS := ["res://audio/bgm_sect.ogg", "res://audio/bgm.ogg", "res://audio/bgm.mp3", "res://audio/bgm.wav"]
+const BGM_SCENES := {
+	"sect": ["res://audio/bgm_sect.ogg"],
+	"map": ["res://audio/bgm_map.ogg"],
+}
+const SFX_NAMES := ["click", "ach", "build", "upgrade", "event", "war", "trade", "error", "breakthrough", "open"]
+## 音量曲线：玩家音量按 dB 线性（linear_to_db）；BGM 比提示音低 7 dB，避免盖过音效；切换曲目淡出淡入。
+const BGM_TRIM_DB := -7.0
+const SFX_TRIM_DB := -2.0
+const FADE_S := 0.7
 const SFX_PATHS := {
 	"click": ["res://audio/sfx_click.ogg", "res://audio/sfx_click.wav"],
 	"ach": ["res://audio/sfx_ach.ogg", "res://audio/sfx_ach.wav"],
+	"build": ["res://audio/sfx_build.ogg"],
+	"upgrade": ["res://audio/sfx_upgrade.ogg"],
+	"event": ["res://audio/sfx_event.ogg"],
+	"war": ["res://audio/sfx_war.ogg"],
+	"trade": ["res://audio/sfx_trade.ogg"],
+	"error": ["res://audio/sfx_error.ogg"],
+	"breakthrough": ["res://audio/sfx_breakthrough.ogg"],
+	"open": ["res://audio/sfx_open.ogg"],
 }
-const SFX_POOL := 2
+
+
+const SFX_POOL := 4
 
 static var inst: AudioKit = null
 
@@ -18,6 +36,10 @@ var _sfx: Array = []
 var _sfx_i := 0
 var _paused_by_system := false
 var _setup_done := false
+var _scene := ""
+var _want_scene := "sect"
+var fade_db := 0.0
+var _tween: Tween
 
 
 ## 挂到任意 Node 下（勿挂 Window：启动场景挂载期间 Window 忙，add_child 会被拒——4e 实测 ERR_BUSY）。
@@ -32,6 +54,11 @@ static func ensure(parent: Node) -> AudioKit:
 static func refresh() -> void:
 	if inst != null and is_instance_valid(inst):
 		inst.apply_audio()
+
+
+static func scene(n: String) -> void:
+	if inst != null and is_instance_valid(inst):
+		inst.set_scene(n)
 
 
 static func sfx(n: String) -> bool:
@@ -50,13 +77,9 @@ func setup() -> void:
 		p.name = "SFX%d" % i
 		add_child(p)
 		_sfx.append(p)
-	var bgm_stream := _load_any(BGM_PATHS)
-	if bgm_stream != null:
-		_bgm.stream = bgm_stream
-		_set_loop(bgm_stream)
+	_scene = ""
 	apply_audio()
-	if _bgm.stream != null and not _paused_by_system:
-		_bgm.play()
+	set_scene(_want_scene)
 
 
 func _ready() -> void:
@@ -72,9 +95,49 @@ func apply_audio() -> void:
 	var db: float = -80.0
 	if not muted and v > 0.001:
 		db = linear_to_db(clampf(v, 0.001, 1.0))
-	for p in [_bgm] + _sfx:
+	for p in _sfx:
 		if p != null:
-			p.volume_db = db
+			p.volume_db = db + SFX_TRIM_DB if db > -79.0 else db
+	if _bgm != null:
+		_bgm.volume_db = db + BGM_TRIM_DB + fade_db if db > -79.0 else db
+
+
+## 切换场景曲目（sect / map）：淡出 → 换曲 → 淡入；后台时只记录，回前台再播。
+func set_scene(n: String) -> void:
+	_want_scene = n
+	if not _setup_done or not BGM_SCENES.has(n) or n == _scene:
+		return
+	var st := _load_any(BGM_SCENES[n])
+	if st == null:
+		return
+	_scene = n
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = create_tween()
+	if _bgm.playing:
+		_tween.tween_method(_set_fade, fade_db, -40.0, FADE_S)
+		_tween.tween_callback(_swap_bgm.bind(st))
+	else:
+		fade_db = -40.0
+		_swap_bgm(st)
+	_tween.tween_method(_set_fade, -40.0, 0.0, FADE_S)
+
+
+func _set_fade(v: float) -> void:
+	fade_db = v
+	apply_audio()
+
+
+func _swap_bgm(st: AudioStream) -> void:
+	_set_loop(st)
+	_bgm.stream = st
+	if not _paused_by_system:
+		_bgm.stream_paused = false
+		_bgm.play()
+
+
+func current_scene() -> String:
+	return _scene
 
 
 func play_bgm() -> bool:
@@ -129,3 +192,17 @@ func _notification(what: int) -> void:
 				_bgm.stream_paused = false
 				if not _bgm.playing:
 					_bgm.play()
+
+
+func _exit_tree() -> void:
+	# 退出时释放流引用，避免 "resources still in use at exit"
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	if _bgm != null:
+		_bgm.stop()
+		_bgm.stream = null
+	for p in _sfx:
+		(p as AudioStreamPlayer).stop()
+		(p as AudioStreamPlayer).stream = null
+	if inst == self:
+		inst = null
