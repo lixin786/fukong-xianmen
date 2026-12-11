@@ -101,9 +101,9 @@ func run_all() -> void:
 		"save has no audio keys")
 
 	# ---- 6. 单例路径 ----
-	var inst := AudioKit.ensure(self)
+	var inst := AudioKit.ensure(root)
 	check(inst != null and AudioKit.inst == inst, "ensure returns singleton")
-	check(AudioKit.ensure(self) == inst, "ensure idempotent")
+	check(AudioKit.ensure(root) == inst, "ensure idempotent")
 	check(inst.is_inside_tree(), "singleton inside tree")
 
 

@@ -1,6 +1,7 @@
 #!/bin/bash
 # 导出 + release 签名 + 核对（签名信息只从 fukong-app/signing 读，不进本仓库）
 cd "$(dirname "$0")/.."; source ~/.bashrc
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 A=~/handoff-v6.9.6/浮空仙门-v6.9.6-开发交接包/03-源码/fukong-app; BT=$ANDROID_HOME/build-tools/35.0.0
 mkdir -p build; rm -f build/fukong-godot-proto*.apk
 timeout 400 ~/godot/godot --headless --path . --export-release "Android" build/fukong-godot-proto.apk > build/export.log 2>&1; echo "export=$?"

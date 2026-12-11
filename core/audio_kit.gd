@@ -20,11 +20,12 @@ var _paused_by_system := false
 var _setup_done := false
 
 
-static func ensure(tree: SceneTree) -> AudioKit:
+## 挂到任意 Node 下（勿挂 Window：启动场景挂载期间 Window 忙，add_child 会被拒——4e 实测 ERR_BUSY）。
+static func ensure(parent: Node) -> AudioKit:
 	if inst == null or not is_instance_valid(inst):
 		inst = AudioKit.new()
 		inst.name = "AudioKit"
-		tree.root.add_child(inst)
+		parent.add_child(inst)
 	return inst
 
 

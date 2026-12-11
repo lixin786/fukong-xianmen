@@ -167,7 +167,7 @@ func _ready() -> void:
 	if runtime != null and not runtime.offline_summary.is_empty():
 		_show_offline_summary(runtime.offline_summary)
 	apply_settings(false)
-	AudioKit.ensure(get_tree())
+	AudioKit.ensure(root)
 func _show_offline_summary(s: Dictionary) -> void:
 	var lines: Array = []
 	lines.append("你离开了约 %d 小时，离线推进 %d 天（每日上限 3 天）：" % [int(s.get("away_hours", 0)), int(s.get("days", 0))])
