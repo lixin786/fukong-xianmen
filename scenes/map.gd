@@ -3,6 +3,7 @@ extends Node3D
 
 signal region_selected(r: int)
 var runtime: GameRuntime
+var sky_look: SkyLook
 var _world_overlay: Node3D
 var _mission_nodes: Dictionary = {}
 var _live_signature := ""
@@ -23,18 +24,7 @@ const RIVER := [Vector2(-120, -25), Vector2(-55, -28), Vector2(-22, 12), Vector2
 
 
 func _ready() -> void:
-	Look.setup(self, Color(0.55, 0.72, 0.9), 0.00025, 200.0)
-	for ch in get_children():
-		if ch is WorldEnvironment:
-			var env: Environment = ch.environment
-			env.ambient_light_energy = 0.42
-			env.tonemap_mode = Environment.TONE_MAPPER_AGX
-			env.adjustment_enabled = true
-			env.adjustment_saturation = 1.15
-		elif ch is DirectionalLight3D:
-			ch.light_energy = 1.4
-			ch.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			ch.shadow_blur = 0.6
+	sky_look = SkyLook.create(self, "map", -20.0, 260.0)
 	add_child(_terrain())
 	add_child(_landmarks())
 	_armies()

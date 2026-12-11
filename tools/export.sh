@@ -4,6 +4,22 @@ cd "$(dirname "$0")/.."; source ~/.bashrc
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 # 签名目录 = $A/signing（不进仓库）；可用环境变量 FUKONG_APP_DIR 覆盖 $A
 A="${FUKONG_APP_DIR:-$HOME/handoff-v6.9.6/浮空仙门-v6.9.6-开发交接包/03-源码/fukong-app}"; BT=$ANDROID_HOME/build-tools/35.0.0
+# v25：android/build 不入库（.gitignore）。缺失时从官方 android_source.zip 解出，并把 Gradle 发行包改走 GitHub 镜像
+# （沙箱访问不了 services.gradle.org；~/.gradle/wrapper 里已缓存同一 URL 的发行包）
+if [ ! -f android/build/build.gradle ]; then
+  mkdir -p android/build
+  unzip -q -o "$HOME/.local/share/godot/export_templates/4.7.2.stable/android_source.zip" -d android/build
+  touch android/build/.gdignore
+  echo "4.7.2.stable" > android/.build_version
+  echo "ANDROID_BUILD_TEMPLATE_RESTORED"
+fi
+sed -i 's#^distributionUrl=.*#distributionUrl=https\\://github.com/gradle/gradle-distributions/releases/download/v8.11.1/gradle-8.11.1-bin.zip#' android/build/gradle/wrapper/gradle-wrapper.properties
+# v25：Gradle 模板自带官方引擎库（压缩后 24 MB）；v22–v24 用的是自编译精简库（19.4 MB），在这里换回
+SLIM="$HOME/godot/custom/lib/arm64-v8a/libgodot_android.so"
+if [ -f "$SLIM" ]; then
+  for d in android/build/libs/release/arm64-v8a; do mkdir -p "$d"; cp -f "$SLIM" "$d/libgodot_android.so"; done
+  echo "SLIM_ENGINE_LIB $(sha256sum "$SLIM" | cut -c1-16)"
+fi
 mkdir -p build; rm -f build/fukong-godot-proto*.apk
 timeout ${EXPORT_TIMEOUT:-1500} ~/godot/godot --headless --path . --export-release "Android" build/fukong-godot-proto.apk > build/export.log 2>&1; echo "export=$?"
 $BT/zipalign -c -P 16 4 build/fukong-godot-proto.apk >/dev/null || { $BT/zipalign -f -P 16 4 build/fukong-godot-proto.apk build/t.apk && mv build/t.apk build/fukong-godot-proto.apk; }

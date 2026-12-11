@@ -822,9 +822,9 @@ func settings_page() -> void:
 	vol.custom_minimum_size = Vector2(0, 36)
 	vol.value_changed.connect(func(v: float): AppSettings.setv("volume", v); AudioKit.refresh())
 	content.add_child(vol)
-	label("画质（MSAA）")
+	label("画质（帧率偏低时自动降档）")
 	var q := OptionButton.new()
-	for qt in ["流畅（关闭）", "均衡（2×）", "精致（4×）"]:
+	for qt in ["流畅（无阴影）", "均衡（软阴影 + 2× 抗锯齿）", "精致（4× 抗锯齿 + 泛光）"]:
 		q.add_item(qt)
 	q.selected = maxi(0, AppSettings.QUALITIES.find(AppSettings.get_s("quality")))
 	q.item_selected.connect(func(i: int): AppSettings.setv("quality", AppSettings.QUALITIES[mini(i, AppSettings.QUALITIES.size() - 1)]); apply_settings())

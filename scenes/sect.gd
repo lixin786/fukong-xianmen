@@ -10,9 +10,10 @@ var _signature := ""
 var _timer := 0.0
 var _press := Vector2.ZERO
 var _points: Dictionary = {}
+var sky_look: SkyLook
 const MODELS := {"hall":"hall_main","field":"spirit_field","wood":"willow_tree","mine":"spirit_stone","dorm":"hall_small","tree":"pine_tree","lamp":"stone_lantern","array":"sword_platform","train":"sword_platform","pond":"lotus","alchemy":"alchemy_furnace","forge":"alchemy_furnace","library":"library_pavilion","shield":"gate_paifang","pillar":"spirit_stone","gate":"gate_paifang","market":"hall_small","beast":"beast_qilin","mystic":"cave_mansion","tele":"sword_platform","resonance":"incense_burner","corridor":"hall_small","crystal":"spirit_stone","shanmen":"gate_paifang","bell":"bell_tower","lingguan":"library_pavilion","arena":"sword_platform","merit":"hall_small","chuangong":"library_pavilion","law":"hall_small","ancestor":"pagoda","cave":"cave_mansion"}
 func _ready() -> void:
-	Look.setup(self, Color(0.62,0.77,0.92),0.0035,90)
+	sky_look=SkyLook.create(self,"sect",-34.0,110.0)
 	refresh_state()
 	var cam:=Orbit.new()
 	cam.target=Vector3(0,ground(0,0)+1,2)
