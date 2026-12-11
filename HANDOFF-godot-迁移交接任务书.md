@@ -173,4 +173,4 @@ tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计
 - `tools/export.sh` 端到端 **ASSERTS_OK + EXPORT_DONE**：23,345,016 B，证书 `2a32a3e3…138909`（= v6.9.6 同证书），v2+v3，dex 含 LegacyReader，APK 含 `assets/legacy.html`，pck 冒烟 0 错。
 - 测试：`tests/legacy_import_test.gd` **16/16**；`REGRESSION_3A_ALL_PASS`、`REGRESSION_2E_ALL_PASS`。
 - **未实机验证**：覆盖安装 → 隐藏 WebView 实读 localStorage 链路需真机；首启迁移最长等待 12s（正常 <1s）；旧偏好键（xianxia-style/vib/q）不迁移（新版本不读）。
-- 阶段3b 遗留：`tests/ai_live_test.gd` 等 Cloudflare 解封后补跑（watcher 挂在 `build/cf_watch.log`）。
+- 真实 API 冒烟：所有者 2026-12-11 决定**不跑**（Cloudflare 对沙箱 IP 持续重置，watcher 已停、临时凭证已删；`tests/ai_live_test.gd` 留存，设备/网络具备时可自行运行）。
