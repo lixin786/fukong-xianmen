@@ -43,8 +43,15 @@ static func get_mesh(model: String) -> ArrayMesh:
 		c.collect(ch, Transform3D.IDENTITY)
 	var am := c.build_mesh()
 	root.free()
+	if is_figure(model):
+		am = Face.apply(am)
 	_cache[model] = am
 	return am
+
+
+## 任务9：人物模型（弟子/长老/掌门/各势力首领）统一做五官修整。
+static func is_figure(model: String) -> bool:
+	return model.begins_with("disciple_") or model.begins_with("leader_") or model in ["elder", "sect_master"]
 
 
 ## 缩放到指定高度（或宽度），底部贴 y=0，水平居中。
