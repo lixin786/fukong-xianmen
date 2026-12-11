@@ -7,6 +7,9 @@ var fails := 0
 
 func _init() -> void:
 	print("=== slot_test start ===")
+	# 幂等：清理上次运行残留（s5 会重写 slot3 做导入测试，不清则二次运行必炸）
+	for n in [2, 3]:
+		SaveData.slot_clear(n)
 	# ---- 1. 槽键：槽1 就是主存档，key 一字不变（格式兼容） ----
 	check(SaveData.slot_key(1) == SaveData.SAVE_KEY, "slot1 == main save key")
 	check(SaveData.slot_key(2) == SaveData.SAVE_KEY + "-slot2", "slot2 file name")
