@@ -15,7 +15,6 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	runtime = GameRuntime.new()
 	add_child(runtime)
-	await LegacyImport.ensure()
 	runtime.start()
 	ui = GameUI.new()
 	ui.bind(runtime)

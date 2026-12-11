@@ -1,5 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><script>
-/* 供隐藏 WebView 首启读取旧版（6.x）localStorage 中的 xianxia-* 键；file:// 与 appassets 两源共用。 */
-(function(){var o={},n=0;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('xianxia-')===0){o[k]=localStorage.getItem(k);n++}}}catch(e){}
-try{LegacyHost.done(n?JSON.stringify(o):'')}catch(e){}})();
-</script>

@@ -134,5 +134,3 @@ func _reset() -> void:
 		var p := TMP.path_join(n + ".json")
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
-	if FileAccess.file_exists(LegacyImport.MARKER):
-		DirAccess.remove_absolute(LegacyImport.MARKER)

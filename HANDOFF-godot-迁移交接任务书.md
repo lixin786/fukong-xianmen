@@ -91,7 +91,7 @@ tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计
 - 真实 API Key 要向所有者申请，**不进代码、存档、报告、Git**。
 
 ### 阶段 4：旧档迁移与出正式包
-- 手机上读 WebView 里的旧存档（localStorage 在 app 数据目录下的 LevelDB；思路：插件里开一个不可见 WebView 读出 JSON → 交给 `SaveData.parse`；已有 `LegacyReader.java` 可参考）。
+- 手机上读 WebView 里的旧存档（localStorage 在 app 数据目录下的 LevelDB；思路：插件里开一个不可见 WebView 读出 JSON → 交给 `SaveData.parse`；已有 `LegacyReader.java` 可参考）。（❌ 2026-12-10 owner 决定旧档游戏数据可弃 → 迁移链已整体移除，此条作废）
 - 改回正式包名 `com.fukong.xianmen`，versionCode ≥ 21，release 签名，覆盖安装 v6.9.6 后能读到存档。
 
 ## 四、环境上的坑（重要）
@@ -172,6 +172,7 @@ tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计
 - 正式包：preset.0 = `com.fukong.xianmen` / 浮空仙门 / versionCode **21** / versionName 7.0.0（可调）；probe 保留为 preset.1「AndroidProbe」；`tools/export.sh` 新增硬断言（包名、versionCode≥21、targetSdk35、权限恰2项、正式证书、≤30MB）。
 - `tools/export.sh` 端到端 **ASSERTS_OK + EXPORT_DONE**：23,345,016 B，证书 `2a32a3e3…138909`（= v6.9.6 同证书），v2+v3，dex 含 LegacyReader，APK 含 `assets/legacy.html`，pck 冒烟 0 错。
 - 测试：`tests/legacy_import_test.gd` **16/16**；`REGRESSION_3A_ALL_PASS`、`REGRESSION_2E_ALL_PASS`。
+  - ❌ **已整体移除（2026-12-10，owner 决定旧档游戏数据可弃）**：`assets/legacy.html`、`LegacyReader.java`、`FukongAI.legacyRead/legacy_read`、`core/legacy_import.gd`、`tests/legacy_import_test.gd`、`main.gd` 首启调用全部删除——新 APK 首启不再有隐藏 WebView，老玩家旧进度不再导入（旧 localStorage 留在原处、不读不删）。历史记录见 `reports-4-legacy-formal.md`。
 - **未实机验证**：覆盖安装 → 隐藏 WebView 实读 localStorage 链路需真机；首启迁移最长等待 12s（正常 <1s）；旧偏好键（xianxia-style/vib/q）不迁移（新版本不读）。
 - 真实 API 冒烟：所有者 2026-12-11 决定**不跑**（Cloudflare 对沙箱 IP 持续重置，watcher 已停、临时凭证已删；`tests/ai_live_test.gd` 留存，设备/网络具备时可自行运行）。
 

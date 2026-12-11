@@ -18,7 +18,7 @@ public final class FukongAI extends GodotPlugin {
  public FukongAI(Godot godot) { super(godot); this.godot = godot; vault = new KeyVault(godot.getContext()); }
  @Override public String getPluginName() { return "FukongAI"; }
  @Override public Set<SignalInfo> getPluginSignals() {
-  return new HashSet<>(Arrays.asList(new SignalInfo("http_chunk",Integer.class,String.class),new SignalInfo("http_done",Integer.class,Integer.class,String.class,String.class),new SignalInfo("legacy_read",String.class)));
+  return new HashSet<>(Arrays.asList(new SignalInfo("http_chunk",Integer.class,String.class),new SignalInfo("http_done",Integer.class,Integer.class,String.class,String.class)));
  }
  @UsedByGodot public String urlCheck(String url) { String bad=AiHttp.checkUrl(url); return bad==null?"":bad; }
  @UsedByGodot public String keyInfo() { return vault.info(); }
@@ -28,15 +28,6 @@ public final class FukongAI extends GodotPlugin {
  }
  @UsedByGodot public void keyClear() { for(Integer id:pending)http.cancel(id);vault.clear(); }
  @UsedByGodot public void cancel(int id) { if(pending.contains(id))http.cancel(id); }
- private volatile boolean legacyRunning=false;
- /** One-shot: hidden WebViews read xianxia-* localStorage left by the WebView app (6.x). Emits legacy_read(json) once. */
- @UsedByGodot public void legacyRead() {
-  if(legacyRunning){emitSignal("legacy_read","");return;}
-  legacyRunning=true;
-  Activity a=godot.getActivity();
-  if(a==null){legacyRunning=false;emitSignal("legacy_read","");return;}
-  LegacyReader.read(a,json->{legacyRunning=false;emitSignal("legacy_read",json==null?"":json);});
- }
  @UsedByGodot public void postStream(int id,String url,String headersJson,String body,int timeout) {
   String bad=AiHttp.checkUrl(url);
   if(bad!=null){emitSignal("http_done",id,-4,"",bad);return;}
