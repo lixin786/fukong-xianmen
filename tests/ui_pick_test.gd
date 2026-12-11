@@ -44,4 +44,4 @@ func run()->void:
 	assert(not main.ui.sheet.visible,"Back closes panel")
 	print("PASS native_back_closes_panel")
 	print("UI_PICK_ALL_PASS 4")
-	quit()
+	AudioKit.quit_tree(self)

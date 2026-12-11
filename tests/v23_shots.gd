@@ -69,4 +69,4 @@ func run() -> void:
 		ui.close()
 		await snap("map")
 	print("V23_SHOTS_DONE")
-	quit()
+	AudioKit.quit_tree(self)

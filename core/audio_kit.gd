@@ -206,3 +206,24 @@ func _exit_tree() -> void:
 		(p as AudioStreamPlayer).stream = null
 	if inst == self:
 		inst = null
+
+
+## 测试与工具脚本退出用：先停掉并释放全部音频流，让 AudioServer 再跑两帧回收播放对象，再 quit。
+## 直接 quit() 会在退出时报 "N resources still in use at exit"（播放对象要等下一次 AudioServer.update 才释放）。
+static func release_all() -> void:
+	if inst == null or not is_instance_valid(inst):
+		return
+	if inst._tween != null and inst._tween.is_valid():
+		inst._tween.kill()
+	if inst._bgm != null:
+		inst._bgm.stop()
+		inst._bgm.stream = null
+	for p in inst._sfx:
+		(p as AudioStreamPlayer).stop()
+		(p as AudioStreamPlayer).stream = null
+
+
+static func quit_tree(tree: SceneTree, code := 0) -> void:
+	release_all()
+	await tree.create_timer(0.3).timeout
+	tree.quit(code)

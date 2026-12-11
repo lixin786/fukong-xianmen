@@ -6,7 +6,7 @@ CC0 = 公共领域献出，可商用、无需署名；仍在游戏「设置 → 
 ## 音频（v24 新增）
 | 游戏内文件 | 来源页面 | 原文件 | 作者 | 许可 | 处理 |
 |---|---|---|---|---|---|
-| audio/bgm_sect.ogg（宗门 BGM） | https://opengameart.org/content/orient-peace-valley | orien1_0.ogg（sha256 前缀 9d1f12c3c7dc52cd） | zwonky / tozan（页面标注） | CC0 | loudnorm -20 LUFS、淡入 1.5s/淡出 3s、OGG q1 |
+| audio/bgm_sect.ogg（宗门 BGM） | https://opengameart.org/content/orient-peace-valley | orien1_0.ogg（sha256 前缀 9d1f12c3c7dc52cd） | Tozan（OGA 作者栏；zwonky 仅为评论者） | CC0 | loudnorm -20 LUFS、淡入 1.5s/淡出 3s、OGG q1 |
 | audio/bgm_map.ogg（大地图/战争 BGM） | https://opengameart.org/content/asianoriental2 | asianoriental2_0.ogg（ad7a04dca194d467） | tozan | CC0 | 同上 |
 | audio/sfx_click.ogg | https://opengameart.org/content/interface-sounds | Audio/click_001.ogg | Kenney | CC0 | 峰值 -4dB、单声道、OGG q3 |
 | audio/sfx_ach.ogg | 同上 | confirmation_002.ogg | Kenney | CC0 | 同上 |
