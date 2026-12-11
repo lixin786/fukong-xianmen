@@ -188,3 +188,12 @@ tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计
 - **4e 音频框架**：BGM/SFX 播放框架、静音、前后台切换；音乐风格未定 → 素材留空/合成占位，报告写明（交付书 4-5）。
   - ✅ **DONE 2026-12-10**（commit 见本批 `4e:`，任务4 收尾）：`audio_kit.gd` 单例——BGM/SFX 可选加载（素材缺失静默降级）、设置页静音开关(settings.json 新键 muted)+音量滑杆真实驱动增益(-80dB…0dB)、前后台 PAUSED/RESUMED+FOCUS 通知自动挂起/恢复（静音恢复保持无声）、成就解锁 sfx 挂点。**风格未定→零素材**（预期路径注释+试听按钮提示，许可事项为空）。测试26/26 `AUDIO_TEST_ALL_PASS` + 3a/2e 全绿；存档格式零改动。听感与真机未验证。
 - 每批：提交 + `reports-4<x>.md` + mcp_out；涉及真机的项标「未验证」；存档格式不变（新槽位=新文件）。
+
+## 2026-12-11 · 任务5 发布准备完成（commit `5:` 开头）
+- build.sh（调 tools/export.sh 全断言）→ output/fukong-xianmen-v22.apk（22.31MB，versionCode 22/7.1.0，SHA ba926cb9…）
+- tools/run_all_tests.sh：22 步失败即闭，RUN_ALL_TESTS_PASS
+- tools/smoke_emulator.sh：脚本就绪；本机无 emulator/镜像/磁盘 → 未运行（NOT_RUN，如实）
+- 截图：竖4+横1（+横屏地图备用），mcp_out/task5_*.png，已核验；draw 宗门13/17、地图12/12 ≤ v6.5基线×1.3
+- **修真 bug**：AudioKit 启动挂 Window 遭 ERR_BUSY → 改挂 game_ui.root（ensure(parent)），复验全绿
+- 5-3/5-4 不做；真机/模拟器冒烟/隐私政策开发者信息 待设备与所有者
+- 更新（同日）：owner 决定不在本机模拟 → 模拟器环境已全部拆除（emulator 853M + API24 镜像 3.1G 删除，磁盘回 5.4G）；冒烟维持「未运行」，tools/smoke_emulator.sh 保留

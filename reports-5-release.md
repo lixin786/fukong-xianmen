@@ -35,12 +35,12 @@
 
 新增 **`tools/smoke_emulator.sh`**：缺镜像自动 `sdkmanager` 安装 → 建 AVD → 无窗口启动 → 等 boot → 安装 APK → 拉起进程 → logcat 抓 `FATAL/ANR` → 校验进程存活 → `SMOKE_API24_OK`/`SMOKE_API34_OK`/`SMOKE_ALL_PASS`；任何前置缺失打印 `NOT_RUN:原因` 并以退出码2 结束。
 
-**本机构建机实测：`NOT_RUN: emulator binary missing`（exit2），原因**：
-- 未安装 emulator 程序（`$ANDROID_SDK/emulator/emulator` 不存在）；
-- 无 AVD、无任何系统镜像（`system-images/` 不存在）；
-- 磁盘仅剩约 1.9GB，装不下 emulator+镜像。
+**执行情况（如实）**：
+1. 首测本机无 emulator / 无镜像 / 磁盘仅1.9G → 脚本输出 `NOT_RUN`（exit2），**诚实失败路径验证通过**；
+2. 曾按任务书尝试补齐环境：清理后临时安装 emulator（853M）+ API24 镜像（3.1G），KVM、网络均可用；
+3. **所有者决定不在本机模拟（「删除模拟器，不用在这模拟了」）→ 环境已全部拆除**（emulator、系统镜像、AVD 残留、安装日志全删，磁盘释放至 5.4G）。
 
-按任务书条款「构建机不能跑模拟器就写好脚本并如实写未运行」：**模拟器冒烟 = 未运行**（脚本已就绪，具备条件的机器一条命令可跑）。
+→ **模拟器冒烟 = 未运行**；脚本保留在仓库，具备条件的机器（磁盘≥7G + KVM）一条命令可跑。
 
 ## 4. 截图与 draw call ✅
 
