@@ -44,6 +44,8 @@ var talk_reply: Label
 var ai_base_edit: LineEdit
 var ai_model_edit: LineEdit
 var ai_key_edit: LineEdit
+var hud: GameHud
+var old_top: Control
 const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "ai": "天机", "talk": "交谈", "save": "存档", "settings": "设置"}
 ## 任务8：命令 → 音效（成功时播放；成就解锁优先 ach）
 const CMD_SFX := {"place": "build", "demolish": "build", "upgrade": "upgrade", "level": "upgrade", "ascend": "breakthrough", "promote": "breakthrough",
@@ -94,6 +96,8 @@ func _ready() -> void:
 	top.add_theme_stylebox_override("panel",top_style)
 	root.add_child(top)
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	old_top = top
+	top.visible = false  # v27：由 GameHud 顶栏取代，节点保留（header 仍更新）
 	var topbox := VBoxContainer.new()
 	top.add_child(topbox)
 	header = Label.new()
@@ -171,10 +175,15 @@ func _ready() -> void:
 	confirmation.cancel_button_text = "取消"
 	confirmation.confirmed.connect(func(): if pending.is_valid(): pending.call())
 	root.add_child(confirmation)
+	hud = GameHud.new()
+	hud.ui = self
+	root.add_child(hud)
+	root.move_child(hud, 0)
+	status.visible = false  # v27：提示改由 GameHud 的提示条显示
 	get_viewport().size_changed.connect(responsive)
 	responsive()
 	refresh_header()
-	open_page("overview")
+	close()  # v27：开局直接看场景，菜单收起
 	if runtime != null and not runtime.offline_summary.is_empty():
 		_show_offline_summary(runtime.offline_summary)
 	apply_settings(false)
@@ -296,9 +305,11 @@ func execute(id: String, p: Dictionary = {}) -> Dictionary:
 func close() -> void:
 	sheet.hide()
 	page = ""
+	if hud != null: hud.refresh()
 func open_page(key: String) -> void:
 	page = key
 	sheet.show()
+	if hud != null: hud.refresh()
 	scroll.scroll_vertical = 0
 	render()
 func clear_content() -> void:
@@ -341,9 +352,9 @@ func _process(delta: float) -> void:
 		refresh_header()
 		if not runtime.sim.event_payloads.is_empty():
 			var uid:int=int(runtime.sim.event_payloads[0]["uid"])
-			if uid!=last_sect_event and page!="save" and not confirmation.visible:
+			if uid!=last_sect_event:
 				last_sect_event=uid
-				open_page("events")
+				if hud!=null: hud.refresh()
 		if page == "market": update_quote()
 		if page == "overview" and is_instance_valid(overview): overview.text = overview_text()
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -955,7 +966,10 @@ func responsive()->void:
 		sheet.offset_left=14+si.x
 		sheet.offset_right=-(14+si.z)
 		sheet.offset_top=150+si.y
-	sheet.offset_bottom=-(65+si.w)
+	sheet.offset_bottom=-(16+si.w)
+	if hud!=null:
+		hud.layout(landscape,si)
+		sheet.offset_top=hud.top_height()+8+si.y
 	status.offset_left=16+si.x
 	status.offset_right=-(16+si.z)
 	status.offset_top=-(60+si.w)
