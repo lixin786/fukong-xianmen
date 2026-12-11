@@ -45,6 +45,9 @@ var ai_base_edit: LineEdit
 var ai_model_edit: LineEdit
 var ai_key_edit: LineEdit
 const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "ai": "天机", "talk": "交谈", "save": "存档", "settings": "设置"}
+## 任务8：命令 → 音效（成功时播放；成就解锁优先 ach）
+const CMD_SFX := {"place": "build", "demolish": "build", "upgrade": "upgrade", "level": "upgrade", "ascend": "breakthrough", "promote": "breakthrough",
+	"trade": "trade", "bid": "trade", "black": "trade", "contract": "trade", "siege": "war", "diplomacy": "war", "dispatch": "open", "event": "event", "sect_event": "event"}
 const RES := {"stone": "灵石", "wood": "灵木", "herb": "灵药", "pill": "灵丹", "qi": "灵气", "rep": "声望"}
 func bind(value: GameRuntime) -> void:
 	runtime = value
@@ -100,7 +103,7 @@ func _ready() -> void:
 	var quick := HBoxContainer.new()
 	topbox.add_child(quick)
 	button(quick, "宗门 / 九州", func(): is_map = not is_map; scene_requested.emit("map" if is_map else "sect"), "scene_switch")
-	button(quick, "菜单", func(): open_page("overview"), "menu_open")
+	button(quick, "菜单", func(): AudioKit.sfx("open"); open_page("overview"), "menu_open")
 	button(quick, "待办事件", func(): open_page("events"), "events_open")
 	sheet = PanelContainer.new()
 	root.add_child(sheet)
@@ -235,6 +238,7 @@ func button(parent: Node, text: String, callback: Callable, key := "") -> Button
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.name = key if not key.is_empty() else "Action"
 	parent.add_child(b)
+	b.pressed.connect(func(): AudioKit.sfx("click"))
 	b.pressed.connect(callback)
 	return b
 func label(text: String) -> Label:
@@ -272,6 +276,12 @@ func execute(id: String, p: Dictionary = {}) -> Dictionary:
 		Input.vibrate_handheld(60)
 	if runtime.state["ach"].size() > ach_before:
 		AudioKit.sfx("ach")
+	elif not result.get("ok", false):
+		AudioKit.sfx("error")
+	else:
+		var cue: String = CMD_SFX.get(id, "")
+		if cue != "":
+			AudioKit.sfx(cue)
 	status.text = ("✓ " if result.get("ok", false) else "⚠ ") + str(result.get("txt", result.get("err", "操作完成")))
 	status.add_theme_color_override("font_color", _ok_color() if result.get("ok", false) else _bad_color())
 	if result.get("compensation",false):
@@ -315,8 +325,13 @@ func render() -> void:
 		"talk": talk_page()
 		"save": save_page()
 		"settings": settings_page()
+var _last_pending := -1
 func refresh_header() -> void:
 	if runtime == null or not is_instance_valid(header): return
+	var pend: int = runtime.world.W["evq"].size() + runtime.sim.event_payloads.size()
+	if _last_pending >= 0 and pend > _last_pending:
+		AudioKit.sfx("event")
+	_last_pending = pend
 	var s := runtime.state
 	header.text = "浮空仙门 · %d 阶 · 世界第 %d 日%s\n灵石 %d  灵木 %d  灵药 %d  灵丹 %d  灵气 %d · 声望 %d" % [s["level"], runtime.world.day(), " · 已暂停" if not runtime.running else "", s["res"]["stone"], s["res"]["wood"], s["res"]["herb"], s["res"]["pill"], s["res"]["qi"], s["rep"]]
 func _process(delta: float) -> void:
@@ -847,7 +862,9 @@ func settings_page() -> void:
 		label("…仅显示最近30条，复制可得全部。")
 	button(content, "一键复制日志", func(): DisplayServer.clipboard_set(ErrorLog.text()); status.text = "日志已复制（%d 条）" % ErrorLog.size(), "copy_errlog")
 	button(content, "清空日志", func(): ErrorLog.clear(); render(), "clear_errlog")
-	button(content, "试听提示音", func(): status.text = "已播放提示音" if AudioKit.sfx("click") else "提示音素材未就绪（风格未定；预期 res://audio/sfx_click.ogg）", "sfx_preview")
+	heading("关于 · 音频署名")
+	label(FileAccess.get_file_as_string("res://audio/CREDITS.txt") if FileAccess.file_exists("res://audio/CREDITS.txt") else "（署名文件缺失）")
+	button(content, "试听提示音", func(): status.text = "已播放提示音" if AudioKit.sfx("ach") else "提示音素材缺失", "sfx_preview")
 
 
 func preview_contract(f:int)->void:
