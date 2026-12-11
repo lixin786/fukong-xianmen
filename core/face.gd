@@ -67,7 +67,7 @@ static func apply(src: ArrayMesh) -> ArrayMesh:
 			if not _is_hair(col):
 				continue
 			var d := v - c
-			if d.length() > r * 1.8 or d.z <= 0.0:
+			if d.length() > r * 1.8 or d.z < -r * 0.6:
 				continue
 			var nv := v
 			if nv.y < brow_y:

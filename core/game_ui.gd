@@ -12,6 +12,8 @@ var title: Label
 var status: Label
 var overview: Label
 var nav: GridContainer
+var nav_scroll: ScrollContainer
+var war_expanded := false
 var header: Label
 var page := ""
 var selected_region := 4
@@ -126,9 +128,15 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(title)
 	button(bar, "收起 ×", close, "sheet_close")
+	nav_scroll = ScrollContainer.new()
+	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nav_scroll.name = "NavScroll"
+	stack.add_child(nav_scroll)
 	nav = GridContainer.new()
 	nav.columns = 5
-	stack.add_child(nav)
+	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav_scroll.add_child(nav)
 	for key in PAGES:
 		button(nav, PAGES[key], open_page.bind(key), "tab_" + key)
 	scroll = ScrollContainer.new()
@@ -199,11 +207,22 @@ func _show_offline_summary(s: Dictionary) -> void:
 			lines.append("…共%d条，详见「九州」编年史" % chron.size())
 	var dlg := AcceptDialog.new()
 	dlg.title = "你不在时"
-	dlg.dialog_text = "\n".join(lines)
 	dlg.ok_button_text = "知道了"
+	var sc := ScrollContainer.new()
+	sc.name = "SummaryScroll"
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var body := Label.new()
+	body.text = "\n".join(lines)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(body)
+	sc.custom_minimum_size = Vector2(300, 120)
+	dlg.add_child(sc)
+	dlg.set_meta("summary_scroll", sc)
 	dlg.theme = root.theme
 	root.add_child(dlg)
-	dlg.popup_centered(Vector2i(560, 460))
+	_popup(dlg,Vector2i(560, 460))
 	dlg.canceled.connect(dlg.queue_free)
 	dlg.confirmed.connect(dlg.queue_free)
 
@@ -232,13 +251,13 @@ func row() -> HBoxContainer:
 	var h := HBoxContainer.new()
 	content.add_child(h)
 	return h
-func action(text: String, id: String, p: Dictionary = {}, enabled := true, warning := "") -> Button:
-	var b := button(content, text, func():
+func action(text: String, id: String, p: Dictionary = {}, enabled := true, warning := "", parent: Node = null) -> Button:
+	var b := button(parent if parent != null else content, text, func():
 		if warning.is_empty(): execute(id, p)
 		else:
 			pending = execute.bind(id, p)
 			confirmation.dialog_text = warning
-			confirmation.popup_centered(Vector2i(520, 220))
+			_popup(confirmation,Vector2i(520, 220))
 	, "cmd_" + id)
 	b.disabled = not enabled
 	b.set_meta("command", id)
@@ -258,7 +277,7 @@ func execute(id: String, p: Dictionary = {}) -> Dictionary:
 	if result.get("compensation",false):
 		pending=execute.bind("diplomacy",{"kind":"peace","f":p["f"],"compensate":true})
 		confirmation.dialog_text="对方占据优势，确认赔偿400灵石以停战10日？"
-		confirmation.popup_centered(Vector2i(520,220))
+		_popup(confirmation,Vector2i(520,220))
 	changed.emit()
 	runtime.state_changed.emit()
 	refresh_header()
@@ -541,7 +560,8 @@ func events_page() -> void:
 	heading("宗门随机事件")
 	for event in runtime.sim.event_payloads.duplicate():
 		heading({"ausp":"天降祥瑞","beast":"灵兽潮","wander":"游方散修","realm":"秘境现世","merchant":"云游商人"}.get(event["id"],event["id"]))
-		for c in commands.sect_event_choices(event):action(c["label"],"sect_event",{"uid":event["uid"],"mode":c["mode"]})
+		var g1:=choice_grid()
+		for c in commands.sect_event_choices(event):action(c["label"],"sect_event",{"uid":event["uid"],"mode":c["mode"]},true,"",g1)
 	heading("天机待办")
 	if w.W["evq"].is_empty(): label("暂无待处理事件。时间推进时，九州局势会带来新的因果。")
 	for ev in w.W["evq"].duplicate():
@@ -551,13 +571,14 @@ func events_page() -> void:
 			w.bodies[int(ev["uid"])]=w.build_body(ev["id"],ev["data"])
 			w.bodies[int(ev["uid"])]["txt"]=ev["txt"]
 		var body:Dictionary=w.bodies[int(ev["uid"])]
+		var g2:=choice_grid()
 		for i in body["ch"].size():
 			var c:Dictionary=body["ch"][i]
 			var enabled:=true
 			if c.get("need") is Dictionary:
 				for k in c["need"]:
 					if runtime.state["res"].get(k,0)<c["need"][k]:enabled=false
-			action(c["l"],"event",{"uid":ev["uid"],"choice":i},enabled)
+			action(c["l"],"event",{"uid":ev["uid"],"choice":i},enabled,"",g2)
 	button(content,"刷新待办",render)
 func war_page() -> void:
 	var report:=runtime.world.war_report()
@@ -568,7 +589,11 @@ func war_page() -> void:
 		for w in report[key]:
 			label(w["an"]+" ⚔ "+w["bn"]+"\n第 %d 日起 · 战局 %.1f · %s" % [w["since"],w["score"],w["why"]])
 			label("趋势："+str(w["tr"]))
-			for entry in w["lg"]:label("%d 日 · %s" % [entry["d"],entry["t"]])
+			var lg:Array=w["lg"]
+			var from:int=0 if war_expanded else maxi(0,lg.size()-3)
+			if from>0:label("（已折叠较早的 %d 条战报）" % from)
+			for ei in range(from,lg.size()):label("%d 日 · %s" % [lg[ei]["d"],lg[ei]["t"]])
+	button(content,"收起战报" if war_expanded else "展开全部战报",func(): war_expanded=not war_expanded; render(),"war_fold")
 func expedition_page() -> void:
 	var w:=runtime.world
 	var state:Variant=w.exp_state()
@@ -656,7 +681,7 @@ func save_page() -> void:
 			team.clear()
 			execute("import",{"text":raw})
 		confirmation.dialog_text="确认载入此存档并替换当前进度？请先导出备份。"
-		confirmation.popup_centered(Vector2i(520,220))
+		_popup(confirmation,Vector2i(520,220))
 	,"import_json")
 	heading("多存档位（槽1 = 当前进度，每30秒自动保存）")
 	for n in range(1, SaveData.SLOT_N + 1):
@@ -697,7 +722,7 @@ func _slot_load(n: int) -> void:
 		team.clear()
 		execute("import", {"text": SaveData.slot_read(n)})
 	confirmation.dialog_text = "读取槽%d？当前进度会先保存到槽1，再以槽%d内容继续。" % [n, n]
-	confirmation.popup_centered(Vector2i(560, 220))
+	_popup(confirmation,Vector2i(560, 220))
 
 func _slot_export(n: int) -> void:
 	var raw := SaveData.slot_read(n)
@@ -714,7 +739,7 @@ func _slot_del(n: int) -> void:
 		SaveData.slot_clear(n)
 		render()
 	confirmation.dialog_text = "删除槽%d？不可恢复。" % n
-	confirmation.popup_centered(Vector2i(480, 200))
+	_popup(confirmation,Vector2i(480, 200))
 
 func _share_current() -> void:
 	var r := ShareKit.share("浮空仙门存档", runtime.export_game())
@@ -829,7 +854,65 @@ func preview_contract(f:int)->void:
 	var offer:=runtime.world.contract_offer(f)
 	pending=execute.bind("contract",{"offer":offer})
 	confirmation.dialog_text="每%d日交付%s×%d → %d灵石，为期%d日。违约会损失好感25、声望40。签订？" % [offer["every"],runtime.world.defs["GOODS"][offer["good"]]["n"],offer["qty"],offer["pay"],offer["days"]]
-	confirmation.popup_centered(Vector2i(560,260))
+	_popup(confirmation,Vector2i(560,260))
+
+## 任务9：弹窗统一规则——最大高度 = 视口 − 安全区 − 边距；超出部分由内容区自己滚动。
+const POPUP_MARGIN := 24
+
+func design_size() -> Vector2i:
+	var window := get_tree().root
+	var px: Vector2i = window.size
+	return Vector2i(1280, 720) if px.x > px.y else Vector2i(720, 1280)
+
+
+## 安全区在设计分辨率下的四边内缩：x=左 y=上 z=右 w=下。
+func safe_insets() -> Vector4:
+	var window := get_tree().root
+	var px: Vector2i = window.size
+	if px.x <= 0 or px.y <= 0:
+		return Vector4.ZERO
+	var sa: Rect2i = DisplayServer.get_display_safe_area()
+	var scr: Vector2i = DisplayServer.window_get_size()
+	if sa.size.x <= 0 or sa.size.y <= 0 or scr.x <= 0 or scr.y <= 0:
+		return Vector4.ZERO
+	var d := design_size()
+	var kx: float = float(d.x) / float(scr.x)
+	var ky: float = float(d.y) / float(scr.y)
+	return Vector4(maxf(0.0, sa.position.x * kx), maxf(0.0, sa.position.y * ky),
+		maxf(0.0, (scr.x - sa.end.x) * kx), maxf(0.0, (scr.y - sa.end.y) * ky))
+
+
+func max_popup_size() -> Vector2i:
+	var d := design_size()
+	var si := safe_insets()
+	return Vector2i(int(d.x - si.x - si.z - 2 * POPUP_MARGIN), int(d.y - si.y - si.w - 2 * POPUP_MARGIN))
+
+
+func fit_size(want: Vector2i) -> Vector2i:
+	var m := max_popup_size()
+	return Vector2i(mini(want.x, m.x), mini(want.y, m.y))
+
+
+func _popup(dlg: Window, want: Vector2i) -> void:
+	var sz := fit_size(want)
+	dlg.max_size = max_popup_size()
+	if dlg.has_meta("summary_scroll"):
+		var sc: ScrollContainer = dlg.get_meta("summary_scroll")
+		# 内容区高度 = 弹窗高度 − 标题栏 − 按钮行（约 150）
+		sc.custom_minimum_size = Vector2(maxi(240, sz.x - 60), clampi(sz.y - 150, 100, 460))
+	dlg.min_size = Vector2i(mini(300, sz.x), 0)
+	dlg.popup_centered(sz)
+
+
+func choice_grid() -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2 if design_size().x > design_size().y else 1
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(g)
+	return g
+
 
 func responsive()->void:
 	var window:=get_tree().root
@@ -837,8 +920,28 @@ func responsive()->void:
 	var landscape:=physical.x>physical.y
 	var target:=Vector2i(1280,720) if landscape else Vector2i(720,1280)
 	if window.content_scale_size!=target:window.set_deferred("content_scale_size",target)
-	nav.columns=7 if landscape else 5
-	sheet.offset_top=122 if landscape else 150
+	var si:=safe_insets()
+	if landscape:
+		# 横屏：面板占右半屏（营造时左半屏露出场景），分页按钮单行横向滚动
+		nav.columns=PAGES.size()
+		nav_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+		for b in nav.get_children(): (b as Control).custom_minimum_size=Vector2(104,52)
+		sheet.anchor_left=0.5
+		sheet.offset_left=8
+		sheet.offset_right=-(14+si.z)
+		sheet.offset_top=116+si.y
+	else:
+		nav.columns=5
+		nav_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		for b in nav.get_children(): (b as Control).custom_minimum_size=Vector2(0,52)
+		sheet.anchor_left=0
+		sheet.offset_left=14+si.x
+		sheet.offset_right=-(14+si.z)
+		sheet.offset_top=150+si.y
+	sheet.offset_bottom=-(65+si.w)
+	status.offset_left=16+si.x
+	status.offset_right=-(16+si.z)
+	status.offset_top=-(60+si.w)
 
 func select_build_tile(pos:Vector2i)->void:
 	selected_tile=pos
