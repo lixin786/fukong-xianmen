@@ -13,6 +13,7 @@ var running := true
 var ai: AiController
 var ai_transport: AiTransport
 var ai_gen := 0
+var offline_summary := {}
 func ensure_ai() -> void:
 	if ai_transport == null:
 		ai_transport = AiTransport.new()
@@ -23,9 +24,11 @@ func ensure_ai() -> void:
 		ai.setup(self, ai_transport)
 		ai.load_stats()
 func start(seed := 2024, supplied: Dictionary = {}) -> void:
+	var saved_at := 0
 	if supplied.is_empty():
 		var loaded := SaveData.load_game()
 		note = loaded["note"]
+		saved_at = int(loaded.get("savedAt", 0))
 		state = loaded["state"] if loaded["state"] != null else SaveData.new_state()
 	else: state = supplied
 	if state["disciples"].is_empty() and state["buildings"].is_empty():
@@ -48,6 +51,9 @@ func start(seed := 2024, supplied: Dictionary = {}) -> void:
 	ai_gen += 1
 	seconds = 0
 	autosave = 0
+	offline_summary = {}
+	if saved_at > 0:
+		offline_summary = OfflineSettle.settle(self, saved_at)
 func _process(delta: float) -> void:
 	if not running or world == null: return
 	var speed: float = state.get("speed", 1)

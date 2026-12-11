@@ -217,15 +217,17 @@ static func save(S: Dictionary, app_ver: String, force_bak := false) -> bool:
 static func load_game() -> Dictionary:
 	var raw := _read(SAVE_KEY)
 	if raw.is_empty():
-		return {"state": null, "note": ""}
+		return {"state": null, "note": "", "savedAt": 0}
 	var d: Variant = parse(raw)
 	if d != null:
 		_write(SAVE_KEY + ".bak1", raw)
-		return {"state": apply(d), "note": ""}
+		return {"state": apply(d), "note": "", "savedAt": int(d.get("savedAt", 0))}
 	_write(SAVE_KEY + ".broken-%d" % int(Time.get_unix_time_from_system() * 1000.0), raw)
-	var bk: Variant = parse(_read(SAVE_KEY + ".bak1"))
+	var bk_raw := _read(SAVE_KEY + ".bak1")
+	var bk: Variant = parse(bk_raw)
 	if bk == null:
-		bk = parse(_read(SAVE_KEY + ".bak2"))
+		bk_raw = _read(SAVE_KEY + ".bak2")
+		bk = parse(bk_raw)
 	if bk != null:
-		return {"state": apply(bk), "note": "主存档损坏，已从备份恢复（原数据已另存）"}
-	return {"state": null, "note": "主存档无法读取，原数据已另存，已开新局"}
+		return {"state": apply(bk), "note": "主存档损坏，已从备份恢复（原数据已另存）", "savedAt": int(bk.get("savedAt", 0))}
+	return {"state": null, "note": "主存档无法读取，原数据已另存，已开新局", "savedAt": 0}

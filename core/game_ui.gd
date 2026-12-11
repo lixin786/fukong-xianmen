@@ -162,6 +162,48 @@ func _ready() -> void:
 	responsive()
 	refresh_header()
 	open_page("overview")
+	if runtime != null and not runtime.offline_summary.is_empty():
+		_show_offline_summary(runtime.offline_summary)
+func _show_offline_summary(s: Dictionary) -> void:
+	var lines: Array = []
+	lines.append("你离开了约 %d 小时，离线推进 %d 天（每日上限 3 天）：" % [int(s.get("away_hours", 0)), int(s.get("days", 0))])
+	var rd: Dictionary = s.get("res_delta", {})
+	if not rd.is_empty():
+		var parts: Array = []
+		for k in rd:
+			var v: float = float(rd[k])
+			var sv: String = str(int(roundf(v))) if absf(v - roundf(v)) < 0.01 else str(v)
+			parts.append("%s %s%s" % [RES.get(k, k), "+" if v > 0 else "", sv])
+		lines.append("宗门收益：" + "、".join(parts))
+	if absf(float(s.get("rep_delta", 0.0))) >= 0.01:
+		var rv: float = float(s["rep_delta"])
+		lines.append("声望 %s%d" % ["+" if rv > 0 else "", int(roundf(rv))])
+	lines.append("宗门日：第%d天 → 第%d天；九州日：第%d天 → 第%d天" % [
+		int(s["sect_day_before"]), int(s["sect_day_after"]),
+		int(s["world_day_before"]), int(s["world_day_after"])])
+	var mn: int = int(s.get("missions_after", 0)) - int(s.get("missions_before", 0))
+	if mn != 0:
+		lines.append("出发中的弟子任务：%d → %d" % [int(s["missions_before"]), int(s["missions_after"])])
+	var chron: Array = s.get("chron_new", [])
+	if not chron.is_empty():
+		lines.append("九州见闻：")
+		var show: int = mini(6, chron.size())
+		for i in show:
+			var e: Dictionary = chron[chron.size() - show + i]
+			lines.append("· 第%d天 %s" % [int(e.get("d", 0)), str(e.get("t", ""))])
+		if chron.size() > show:
+			lines.append("…共%d条，详见「九州」编年史" % chron.size())
+	var dlg := AcceptDialog.new()
+	dlg.title = "你不在时"
+	dlg.dialog_text = "\n".join(lines)
+	dlg.ok_button_text = "知道了"
+	dlg.theme = root.theme
+	root.add_child(dlg)
+	dlg.popup_centered(Vector2i(560, 460))
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.confirmed.connect(dlg.queue_free)
+
+
 func button(parent: Node, text: String, callback: Callable, key := "") -> Button:
 	var b := Button.new()
 	b.text = text
