@@ -78,12 +78,16 @@ func save_game() -> bool:
 	state["_world"] = world.serialize()
 	var result := SaveData.save(state, "godot-2d")
 	state["_world"] = world.W
+	if not result:
+		ErrorLog.push("save", "save_game 写入失败")
 	return result
 func export_game() -> String:
 	return JSON.stringify(SaveData.serialize(state, "godot-2d", world.serialize()))
 func import_game(raw: String, seed := 2024) -> bool:
 	var parsed: Variant = SaveData.parse(raw)
-	if parsed == null: return false
+	if parsed == null:
+		ErrorLog.push("import", "导入失败：JSON/版本校验未通过")
+		return false
 	start(seed, SaveData.apply(parsed))
 	state_changed.emit()
 	return true

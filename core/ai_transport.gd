@@ -108,6 +108,8 @@ func wait(id:int)->Array:
 	return r if r is Array else [-1,"","内部错误"]
 func _reject(id:int,status:int,error:String)->void:_finish(id,status,"",error)
 func _finish(id:int,status:int,body:String,error:String)->void:
+	if status<0 or status>=300:
+		ErrorLog.push("http","HTTP "+str(status)+" "+str(error))
 	results[id]=[status,body,error]
 	completed.emit(id,status,body,error)
 func _native_done(id:int,status:int,body:String,error:String)->void:

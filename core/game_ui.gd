@@ -42,7 +42,7 @@ var talk_reply: Label
 var ai_base_edit: LineEdit
 var ai_model_edit: LineEdit
 var ai_key_edit: LineEdit
-const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "ai": "天机", "talk": "交谈", "save": "存档"}
+const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "ai": "天机", "talk": "交谈", "save": "存档", "settings": "设置"}
 const RES := {"stone": "灵石", "wood": "灵木", "herb": "灵药", "pill": "灵丹", "qi": "灵气", "rep": "声望"}
 func bind(value: GameRuntime) -> void:
 	runtime = value
@@ -53,13 +53,14 @@ func bind(value: GameRuntime) -> void:
 	runtime.ai.npc_partial.connect(_on_ai_partial)
 	runtime.ai.busy_changed.connect(_on_ai_busy)
 func _ready() -> void:
+	AppSettings.load_settings()
 	layer = 5
 	root = Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var theme := Theme.new()
 	theme.default_font = load("res://fonts/wenkai.ttf")
-	theme.default_font_size = 22
+	theme.default_font_size = int(round(22.0 * AppSettings.get_f("font_scale")))
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color("253c43")
 	normal.border_color = Color("53726e")
@@ -77,8 +78,9 @@ func _ready() -> void:
 	var disabled := normal.duplicate()
 	disabled.bg_color = Color("242d30")
 	theme.set_stylebox("disabled", "Button", disabled)
-	theme.set_color("font_color", "Label", Color("e9e4d4"))
-	theme.set_color("font_color", "Button", Color("e9e4d4"))
+	var _cb0: bool = AppSettings.get_b("colorblind")
+	theme.set_color("font_color", "Label", Color("ffffff") if _cb0 else Color("e9e4d4"))
+	theme.set_color("font_color", "Button", Color("ffffff") if _cb0 else Color("e9e4d4"))
 	root.theme = theme
 	add_child(root)
 	var top := PanelContainer.new()
@@ -164,6 +166,7 @@ func _ready() -> void:
 	open_page("overview")
 	if runtime != null and not runtime.offline_summary.is_empty():
 		_show_offline_summary(runtime.offline_summary)
+	apply_settings(false)
 func _show_offline_summary(s: Dictionary) -> void:
 	var lines: Array = []
 	lines.append("你离开了约 %d 小时，离线推进 %d 天（每日上限 3 天）：" % [int(s.get("away_hours", 0)), int(s.get("days", 0))])
@@ -223,7 +226,7 @@ func label(text: String) -> Label:
 func heading(text: String) -> void:
 	var l := label(text)
 	l.add_theme_color_override("font_color", Color("d5c28c"))
-	l.add_theme_font_size_override("font_size", 26)
+	l.add_theme_font_size_override("font_size", int(round(26.0 * AppSettings.get_f("font_scale"))))
 func row() -> HBoxContainer:
 	var h := HBoxContainer.new()
 	content.add_child(h)
@@ -241,9 +244,14 @@ func action(text: String, id: String, p: Dictionary = {}, enabled := true, warni
 	b.set_meta("params", p)
 	return b
 func execute(id: String, p: Dictionary = {}) -> Dictionary:
+	var ach_before: int = runtime.state["ach"].size()
 	var result := commands.run(id, p)
+	if not result.get("ok", false):
+		ErrorLog.push("action", str(id) + "：" + str(result.get("txt", result.get("err", "失败"))))
+	if runtime.state["ach"].size() > ach_before and AppSettings.get_b("vibrate") and Input.has_method("vibrate_handheld"):
+		Input.vibrate_handheld(60)
 	status.text = ("✓ " if result.get("ok", false) else "⚠ ") + str(result.get("txt", result.get("err", "操作完成")))
-	status.add_theme_color_override("font_color", Color("abd7b4") if result.get("ok", false) else Color("edba8c"))
+	status.add_theme_color_override("font_color", _ok_color() if result.get("ok", false) else _bad_color())
 	if result.get("compensation",false):
 		pending=execute.bind("diplomacy",{"kind":"peace","f":p["f"],"compensate":true})
 		confirmation.dialog_text="对方占据优势，确认赔偿400灵石以停战10日？"
@@ -284,6 +292,7 @@ func render() -> void:
 		"ai": ai_page()
 		"talk": talk_page()
 		"save": save_page()
+		"settings": settings_page()
 func refresh_header() -> void:
 	if runtime == null or not is_instance_valid(header): return
 	var s := runtime.state
@@ -734,6 +743,78 @@ func _export_file_dialog() -> void:
 func _on_export_file(path: String) -> void:
 	var r := ShareKit.save_file(path, runtime.export_game())
 	status.text = ("已写入 " + path) if bool(r.get("ok", false)) else str(r.get("err", "写入失败"))
+
+func apply_settings(refresh := true) -> void:
+	if root != null and root.theme != null:
+		root.theme.default_font_size = int(round(22.0 * AppSettings.get_f("font_scale")))
+		var cb: bool = AppSettings.get_b("colorblind")
+		root.theme.set_color("font_color", "Label", Color("ffffff") if cb else Color("e9e4d4"))
+		root.theme.set_color("font_color", "Button", Color("ffffff") if cb else Color("e9e4d4"))
+	var vp := get_viewport()
+	if vp != null:
+		var q: String = AppSettings.get_s("quality")
+		vp.msaa_2d = Viewport.MSAA_DISABLED if q == "low" else (Viewport.MSAA_2X if q == "medium" else Viewport.MSAA_4X)
+	if refresh:
+		render()
+
+
+func _ok_color() -> Color:
+	return Color("8ecbff") if AppSettings.get_b("colorblind") else Color("abd7b4")
+
+
+func _bad_color() -> Color:
+	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
+
+
+func settings_page() -> void:
+	heading("设置")
+	label("独立保存在 settings.json，与存档互不影响（不改存档格式）。")
+	label("音量（%d%%）" % int(round(AppSettings.get_f("volume") * 100.0)))
+	var vol := HSlider.new()
+	vol.min_value = 0.0
+	vol.max_value = 1.0
+	vol.step = 0.05
+	vol.value = AppSettings.get_f("volume")
+	vol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vol.custom_minimum_size = Vector2(0, 36)
+	vol.value_changed.connect(func(v: float): AppSettings.setv("volume", v))
+	content.add_child(vol)
+	label("画质（MSAA）")
+	var q := OptionButton.new()
+	for qt in ["流畅（关闭）", "均衡（2×）", "精致（4×）"]:
+		q.add_item(qt)
+	q.selected = maxi(0, AppSettings.QUALITIES.find(AppSettings.get_s("quality")))
+	q.item_selected.connect(func(i: int): AppSettings.setv("quality", AppSettings.QUALITIES[mini(i, AppSettings.QUALITIES.size() - 1)]); apply_settings())
+	content.add_child(q)
+	var vib := CheckBox.new()
+	vib.text = "振动反馈（成就解锁时）"
+	vib.button_pressed = AppSettings.get_b("vibrate")
+	vib.toggled.connect(func(on: bool): AppSettings.setv("vibrate", on))
+	content.add_child(vib)
+	label("字体大小（%d%%）" % int(round(AppSettings.get_f("font_scale") * 100.0)))
+	var fs := HSlider.new()
+	fs.min_value = 0.85
+	fs.max_value = 1.3
+	fs.step = 0.05
+	fs.value = AppSettings.get_f("font_scale")
+	fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fs.custom_minimum_size = Vector2(0, 36)
+	fs.value_changed.connect(func(v: float): AppSettings.setv("font_scale", v); apply_settings())
+	content.add_child(fs)
+	var cbx := CheckBox.new()
+	cbx.text = "色弱友好配色（高对比白字 + 蓝/橙状态色）"
+	cbx.button_pressed = AppSettings.get_b("colorblind")
+	cbx.toggled.connect(func(on: bool): AppSettings.setv("colorblind", on); apply_settings())
+	content.add_child(cbx)
+	heading("错误日志（%d 条，环形上限 %d）" % [ErrorLog.size(), ErrorLog.CAP])
+	if ErrorLog.size() == 0:
+		label("暂无错误记录。")
+	else:
+		label(ErrorLog.tail(30))
+		label("…仅显示最近30条，复制可得全部。")
+	button(content, "一键复制日志", func(): DisplayServer.clipboard_set(ErrorLog.text()); status.text = "日志已复制（%d 条）" % ErrorLog.size(), "copy_errlog")
+	button(content, "清空日志", func(): ErrorLog.clear(); render(), "clear_errlog")
+
 
 func preview_contract(f:int)->void:
 	var offer:=runtime.world.contract_offer(f)

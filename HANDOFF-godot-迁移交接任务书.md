@@ -183,5 +183,6 @@ tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计
 - **4c 多存档位与导出分享**：多槽位；导出走分享 Intent/MediaStore（插件方法，**不新增存储权限**），桌面走文件/剪贴板回退；真机项如实写「未验证」。
   - ✅ **DONE 2026-12-10**（commit 见本批 `4c:`）：3 槽独立文件（槽1=key 原样=主存档，格式零改动），存/读(走既有 import 确认流)/导出/删(槽1拒删)；分享=系统 ACTION_SEND + MediaStore 下载（**零存储权限**，新 MediaStoreWriter 隔离 API29），桌面降级剪贴板/FileDialog；`share_kit.gd`。测试24/24 `SLOT_TEST_ALL_PASS` + 3a(java_compile 含新文件)/2e 全绿。**分享与 MediaStore 未实机验证；APK 未重打包（随任务5）**。
 - **4d 设置与错误日志**：设置页（音量、画质、振动、字体大小、色弱友好）+ 独立设置文件（不动存档格式）；本地错误日志 ring buffer + 一键复制。
+  - ✅ **DONE 2026-12-10**（commit 见本批 `4d:`）：新「设置」页（PAGES+1，页内滚动无布局风险）——音量/画质(MSAA三档)/振动(Input.vibrate_handheld)/字体(22·26基准缩放)/色弱(高对比+蓝橙状态色)，全部落 `user://settings.json` 独立文件、钳制+损坏兜底；`error_log.gd` 环形200条，挂钩动作失败/HTTP失败/存档失败/导入失败，设置页一键复制。测试33/33 `SETTINGS_TEST_ALL_PASS` + 3a/2e(57标记) 全绿；**存档格式零改动（双断言锁死）**。振动与画质效果未实机验证；引擎stderr不进此日志（报告注明）。
 - **4e 音频框架**：BGM/SFX 播放框架、静音、前后台切换；音乐风格未定 → 素材留空/合成占位，报告写明（交付书 4-5）。
 - 每批：提交 + `reports-4<x>.md` + mcp_out；涉及真机的项标「未验证」；存档格式不变（新槽位=新文件）。
