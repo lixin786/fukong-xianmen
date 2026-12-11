@@ -590,6 +590,42 @@ func records_page() -> void:
 	var entries:Array=w.W["chron"].duplicate()
 	entries.reverse()
 	for e in entries:label("%d 日 · %s" % [e["d"],e["t"]])
+	# ---- 4b：宗门成就 / 图鉴（建筑·弟子·法宝·事件）/ 宗门志（按年） ----
+	var cx := Codex.build(runtime)
+	heading("宗门成就（%d/15）" % cx["ach_count"])
+	for a in cx["achievements"]:
+		label(("✓ " if a["got"] else "○ ") + a["name"] + " · " + a["desc"])
+	heading("图鉴 · 建筑（%d）" % cx["buildings"].size())
+	for b in cx["buildings"]:
+		var bst: String = "未建" if not b["built"] else "已建 ×%d · 最高 %d 级" % [b["n"], b["lvl"]]
+		label(("✓ " if b["built"] else "○ ") + b["name"] + " · " + bst + (" · 唯一" if b["unique"] else ""))
+	heading("图鉴 · 弟子（在宗 %d）" % cx["disciples"].size())
+	for d in cx["disciples"]:
+		label("· %s · %s · %s" % [d["name"], Codex.REALM_NAMES[d["realm"]], d["status"]])
+	heading("陨落与出走（%d）" % cx["departed"].size())
+	if cx["departed"].is_empty():
+		label("尚无陨落或叛离的弟子")
+	for p in cx["departed"]:
+		if p["kind"] == "fallen":
+			label("🕯 %s · 陨落于第 %d 日" % [p["name"], p["day"]])
+		else:
+			label("🗡 %s · 第 %d 日叛离，投奔%s" % [p["name"], p["day"], p["to"]])
+	heading("图鉴 · 法宝")
+	label("法宝系统尚未在本版本实现（原版亦无此系统），此栏随版本规划预留。")
+	heading("图鉴 · 宗门事件（%d）" % cx["sevents"].size())
+	for e in cx["sevents"]:
+		label(("✓ " if e["st"] == "待处理" else "○ ") + e["t"] + " · " + e["st"])
+	heading("图鉴 · 九州事件（%d）" % cx["wevents"].size())
+	for e in cx["wevents"]:
+		label(("✓ " if e["st"] != "未触发" else "○ ") + e["t"] + " · " + e["st"])
+	heading("宗门志 · 按年（编年史共 %d 条，仅存最近 150 条）" % cx["chron_total"])
+	if cx["years"].is_empty():
+		label("暂无记载")
+	for y in cx["years"]:
+		var yn := int(y["y"])
+		heading("第 %d 年（第 %d–%d 日）" % [yn, (yn - 1) * Codex.YEAR_DAYS + 1, yn * Codex.YEAR_DAYS])
+		for e in y["entries"]:
+			label("第 %d 日 · %s" % [int(e.get("d", 0)), str(e.get("t", ""))])
 func save_page() -> void:
 	heading("存档 · 本地保存与旧版 JSON 互通")
 	label("每 30 秒自动保存；导入会替换当前进度。请先复制导出内容备份。此处不包含云端 AI 密钥。")
