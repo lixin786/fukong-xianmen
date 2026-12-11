@@ -353,6 +353,8 @@ func _rebuild_cards() -> void:
 	for c in cards_box.get_children():
 		cards_box.remove_child(c)
 		c.queue_free()
+	if tab == "sect":
+		_isle_card()
 	for k in kinds_in_tab(tab):
 		var d: Dictionary = rt.sim.B[k]
 		var locked: bool = int(d["lvl"]) > int(S["level"])
@@ -527,3 +529,38 @@ static func fixed_text() -> String:
 	for t in TABS:
 		s += t[1]
 	return s
+
+
+## v29：「宗门」页第一张卡片 = 召唤下一座浮岛（规则和费用沿用原「购入浮岛」：灵石 600/1500/3500/8000，声望 150/600/1600/3500）
+const ISLE_COST := [0, 600, 1500, 3500, 8000]
+const ISLE_REP := [0, 150, 600, 1600, 3500]
+
+
+func next_isle() -> int:
+	var owned: Array = ui.runtime.state["owned"]
+	for i in range(1, owned.size()):
+		if not owned[i]:
+			return i
+	return -1
+
+
+func _isle_card() -> void:
+	var i := next_isle()
+	var b := Button.new()
+	b.name = "card_isle"
+	b.custom_minimum_size = Vector2(150, 64 if landscape else 96)
+	b.add_theme_font_size_override("font_size", 16)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.focus_mode = Control.FOCUS_NONE
+	if i < 0:
+		b.text = "召唤浮岛\n五岛已齐"
+		b.disabled = true
+	else:
+		var S: Dictionary = ui.runtime.state
+		var nm: String = SectSim.load_data()["islands"][i]["name"]
+		b.text = "召唤%s\n灵石 %d · 声望 %d" % [nm, ISLE_COST[i], ISLE_REP[i]]
+		if float(S["res"]["stone"]) < ISLE_COST[i] or float(S["rep"]) < ISLE_REP[i]:
+			b.add_theme_color_override("font_color", C_DOWN)
+		b.pressed.connect(func(): AudioKit.sfx("click"); ui.execute("island", {"index": i}); _cards_sig = ""; refresh())
+	b.set_meta("isle", i)
+	cards_box.add_child(b)

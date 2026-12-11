@@ -127,7 +127,11 @@ func sect_event_choices(event: Dictionary) -> Array:
 			if a.count_building("pillar")>0:choices.push_front({"label":"启动护山大阵（无损，声望 +10）","mode":"array"})
 			if runtime.state["res"]["pill"]>=3:choices.append({"label":"投喂灵丹（-3 灵丹，声望 +5）","mode":"feed"})
 			return choices
-		"wander":return [{"label":"赠 50 灵石结缘（声望 +25）","mode":"gift"},{"label":"婉拒","mode":"decline"}]
+		"wander":
+			# v29：散修可收入门下（放在第 2 项；第 1 项与 three.js 原版一致，对照测试取第 1 项）
+			var w:=wanderer_of(event)
+			var cap_ok:bool=runtime.state["disciples"].size()<runtime.actions.capacity()
+			return [{"label":"赠 50 灵石结缘（声望 +25）","mode":"gift"},{"label":("收入门下（%s · %s期）" % [w["name"],["练气","筑基","金丹"][int(w["realm"])]]) if cap_ok else "收入门下（弟子已满）","mode":"recruit"},{"label":"婉拒","mode":"decline"}]
 		"realm":return [{"label":"派弟子探索（获得 2～6 灵丹）","mode":"explore"},{"label":"稳妥为上，不去","mode":"decline"}]
 		"merchant":return [{"label":"100 灵石买 70 灵木","mode":"buy"},{"label":"40 灵木换 90 灵石","mode":"sell"},{"label":"离开","mode":"decline"}]
 	return []
@@ -153,6 +157,14 @@ func resolve_sect_event(uid:int,mode:String)->Dictionary:
 		"wander:gift":
 			if s["res"]["stone"]<50:return result(false,"灵石不足")
 			s["res"]["stone"]-=50;s["rep"]+=25
+		"wander:recruit":
+			if s["disciples"].size()>=runtime.actions.capacity():return result(false,"弟子已满，请建弟子舍或升级宗门")
+			var w:=wanderer_of(event)
+			var d:=SaveData.make_disciple(float(w["seed"]))
+			d["realm"]=int(w["realm"]);d["rank"]=0
+			s["disciples"].append(d)
+			events.erase(event)
+			return result(true,"散修「%s」拜入山门" % d["name"])
 		"realm:explore":s["res"]["pill"]+=2+int(runtime.sim.rnd()*5)
 		"merchant:buy":
 			if s["res"]["stone"]<100:return result(false,"灵石不足")
@@ -223,3 +235,16 @@ func diplomacy(kind:String,f:int,compensate:=false)->Dictionary:
 			if c["ok"]:w.chron("🏆 浮空仙门与"+w.fname(f)+"切磋论道，技高一筹。","ev")
 			return result(true,"大比获胜，声望 +100" if c["ok"] else "惜败，声望 +15")
 	return result(false,"未知外交操作")
+
+
+## v29：游方散修的身份由事件编号决定（坐标哈希），不消耗游戏随机数，前后多次查看结果一致
+func wanderer_of(event: Dictionary) -> Dictionary:
+	var u := float(int(event.get("uid", 0)))
+	var h1 := fposmod(sin(u * 12.9898 + 4.1) * 43758.5453, 1.0)
+	var h2 := fposmod(sin(u * 78.233 + 1.7) * 24634.6345, 1.0)
+	var lvl := int(runtime.state["level"])
+	var realm := 0
+	if h2 < 0.3 + lvl * 0.1:
+		realm = mini(2, 1 + int(h2 * 10.0) % maxi(1, lvl))
+	var seed := 0.05 + h1 * 9.9
+	return {"seed": seed, "realm": realm, "name": SaveData.make_disciple(seed)["name"]}
