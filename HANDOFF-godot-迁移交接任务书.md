@@ -164,3 +164,13 @@ tools/  export.sh（导出+签名+核对） render_check.sh（软件渲染统计
 ### 待办
 - 真实 API 冒烟：megaseek/CF 对沙箱 IP 重置 TLS（会话早期 `/v1/models` 曾 200），解封后跑 `tests/ai_live_test.gd`（期望 `AI_LIVE_ALL_PASS`）。
 - 阶段4：正式包名/签名迁移、旧 WebView 清理。
+
+## 阶段4：旧档迁移与出正式包（2026-12-11）
+
+- `LegacyReader.java`（插件内）：双源隐藏 WebView 读 6.x localStorage 的 `xianxia-*`（file:// 源 + appassets 源拦截吐同一 HTML），`FukongAI.legacyRead()` 单飞 + `legacy_read(json)` 信号；`assets/legacy.html` 随 AAR 进包。
+- `core/legacy_import.gd` + `main.gd` 挂载：仅无 Godot 存档时导入、`SaveData.parse` 通过才落盘、标记文件至多一次；存档格式未改（6.9.6 已是 v4，直接兼容）；旧 localStorage 不删。
+- 正式包：preset.0 = `com.fukong.xianmen` / 浮空仙门 / versionCode **21** / versionName 7.0.0（可调）；probe 保留为 preset.1「AndroidProbe」；`tools/export.sh` 新增硬断言（包名、versionCode≥21、targetSdk35、权限恰2项、正式证书、≤30MB）。
+- `tools/export.sh` 端到端 **ASSERTS_OK + EXPORT_DONE**：23,345,016 B，证书 `2a32a3e3…138909`（= v6.9.6 同证书），v2+v3，dex 含 LegacyReader，APK 含 `assets/legacy.html`，pck 冒烟 0 错。
+- 测试：`tests/legacy_import_test.gd` **16/16**；`REGRESSION_3A_ALL_PASS`、`REGRESSION_2E_ALL_PASS`。
+- **未实机验证**：覆盖安装 → 隐藏 WebView 实读 localStorage 链路需真机；首启迁移最长等待 12s（正常 <1s）；旧偏好键（xianxia-style/vib/q）不迁移（新版本不读）。
+- 阶段3b 遗留：`tests/ai_live_test.gd` 等 Cloudflare 解封后补跑（watcher 挂在 `build/cf_watch.log`）。
