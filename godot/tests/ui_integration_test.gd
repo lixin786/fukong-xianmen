@@ -143,4 +143,4 @@ func run()->void:
 	print("UI_INTEGRATION_SUMMARY ",good," PASS ",bad," FAIL")
 	for file in DirAccess.get_files_at(SaveData.dir):DirAccess.remove_absolute(SaveData.dir+file)
 	DirAccess.remove_absolute(SaveData.dir)
-	quit(1 if bad else 0)
+	AudioKit.quit_tree(self, 1 if bad else 0)

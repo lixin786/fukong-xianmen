@@ -99,7 +99,7 @@ func _run() -> void:
 	print("OFFLINE_SETTLE_SUMMARY passed=%d failed=%d" % [passes, fails])
 	if fails == 0:
 		print("OFFLINE_SETTLE_ALL_PASS")
-	quit(0 if fails == 0 else 1)
+	AudioKit.quit_tree(self, 0 if fails == 0 else 1)
 
 
 func _old_save() -> Dictionary:

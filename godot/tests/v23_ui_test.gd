@@ -74,4 +74,4 @@ func run() -> void:
 	# 首领尺寸与朝向
 	check("leader_size_enlarged", (load("res://scenes/map.gd") as GDScript).get_script_constant_map()["LEADER_SIZE"] >= 30.0)
 	print("V23_UI_ALL_PASS" if fails == 0 else "V23_UI_FAIL %d" % fails)
-	quit(0 if fails == 0 else 1)
+	AudioKit.quit_tree(self, 0 if fails == 0 else 1)

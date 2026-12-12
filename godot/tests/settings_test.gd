@@ -95,7 +95,7 @@ func _init() -> void:
 		print("SETTINGS_TEST_ALL_PASS")
 	else:
 		print("SETTINGS_TEST_FAILED count=", fails)
-	quit(0 if fails == 0 else 1)
+	AudioKit.quit_tree(self, 0 if fails == 0 else 1)
 
 
 func check(cond: bool, msg: String) -> void:

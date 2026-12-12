@@ -397,6 +397,12 @@ func sim_tick() -> void:
 	S["need"] = need
 	S["slots"] = slots
 	S["ratio"] = ratio
+	# v27：和 game.js 一样记下每秒速率（S.rates，含净值），只给界面显示用；不入存档、不碰随机数
+	var rr := rate.duplicate()
+	rr["herbNet"] = rate["herb"] - use["herb"] * ratio
+	rr["woodNet"] = rate["wood"] - use["wood"] * ratio + tr["wood"] * trr
+	rr["stoneNet"] = rate["stone"] - tr_use * trr
+	S["rates"] = rr
 	var work := minf(n, need)
 	var cult := minf(n - work, slots)
 	var bb := brk_bonus()

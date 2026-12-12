@@ -54,4 +54,4 @@ func run() -> void:
 	var doc := FileAccess.get_file_as_string("res://docs/assets-license.md") if FileAccess.file_exists("res://docs/assets-license.md") else ""
 	check("credits_resource_present", FileAccess.file_exists("res://audio/CREDITS.txt") and "CC0" in FileAccess.get_file_as_string("res://audio/CREDITS.txt"))
 	print("V23_AUDIO_ALL_PASS" if fails == 0 else "V23_AUDIO_FAIL %d" % fails)
-	quit(0 if fails == 0 else 1)
+	AudioKit.quit_tree(self, 0 if fails == 0 else 1)
