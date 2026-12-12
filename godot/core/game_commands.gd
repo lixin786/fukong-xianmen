@@ -126,6 +126,8 @@ func sect_event_choices(event: Dictionary) -> Array:
 			if a.count_building("lingguan")>0:choices.push_front({"label":"请灵官显圣（无损，声望 +12）","mode":"guardian"})
 			if a.count_building("pillar")>0:choices.push_front({"label":"启动护山大阵（无损，声望 +10）","mode":"array"})
 			if runtime.state["res"]["pill"]>=3:choices.append({"label":"投喂灵丹（-3 灵丹，声望 +5）","mode":"feed"})
+			# v30：御剑迎战放最后一项（对照测试取第 1 项，不受影响）
+			choices.append({"label":"⚔ 御剑迎战（胜率约 %d%%）" % int(raid_chance()*100),"mode":"duel"})
 			return choices
 		"wander":
 			# v29：散修可收入门下（放在第 2 项；第 1 项与 three.js 原版一致，对照测试取第 1 项）
@@ -157,6 +159,8 @@ func resolve_sect_event(uid:int,mode:String)->Dictionary:
 		"wander:gift":
 			if s["res"]["stone"]<50:return result(false,"灵石不足")
 			s["res"]["stone"]-=50;s["rep"]+=25
+		"beast:duel":
+			return raid_duel(event)
 		"wander:recruit":
 			if s["disciples"].size()>=runtime.actions.capacity():return result(false,"弟子已满，请建弟子舍或升级宗门")
 			var w:=wanderer_of(event)
@@ -248,3 +252,100 @@ func wanderer_of(event: Dictionary) -> Dictionary:
 		realm = mini(2, 1 + int(h2 * 10.0) % maxi(1, lvl))
 	var seed := 0.05 + h1 * 9.9
 	return {"seed": seed, "realm": realm, "name": SaveData.make_disciple(seed)["name"]}
+
+
+# ---------------------------------------------------------------- v30 妖兽袭山 ----
+## 灵兽潮升级为「妖兽袭山」：黑蛟 35 秒飞到目标浮岛。原来的应对选项全部保留；新增「御剑迎战」。
+## 迎战胜负用独立随机数（事件编号 + 尝试次数 + 日期做种子），不碰游戏随机数；到达时未处理则抢掠。
+const RAID_TIME := 35.0
+
+
+static func _h(u: float, k: float) -> float:
+	return fposmod(sin(u * 12.9898 + k * 78.233) * 43758.5453, 1.0)
+
+
+func raid_target(event: Dictionary) -> int:
+	var owned: Array = runtime.state.get("owned", [true])
+	var ids: Array = []
+	for i in owned.size():
+		if owned[i]:
+			ids.append(i)
+	if ids.is_empty():
+		return 0
+	return ids[int(_h(float(event.get("uid", 0)), 3.0) * ids.size()) % ids.size()]
+
+
+func raid_power() -> float:
+	var p := 0.0
+	for d in runtime.state.get("disciples", []):
+		if not d.get("away", false):
+			p += pow(int(d.get("realm", 0)) + 1, 2)
+	return p
+
+
+func raid_strength() -> float:
+	var st: Dictionary = runtime.state.get("stats", {})
+	return 6.0 + 7.0 * float(runtime.state.get("level", 1)) + 4.0 * float(st.get("raid", 0))
+
+
+func raid_chance() -> float:
+	var p := raid_power()
+	var s := raid_strength()
+	return clampf(p / maxf(1.0, p + s) * 1.35, 0.15, 0.95)
+
+
+func raid_reward() -> Dictionary:
+	var L := float(runtime.state.get("level", 1))
+	return {"stone": 120.0 + 90.0 * L, "wood": 80.0 + 50.0 * L, "herb": 20.0 + 10.0 * L}
+
+
+func raid_shielded(event: Dictionary) -> bool:
+	var t := raid_target(event)
+	for b in runtime.state.get("buildings", []):
+		if b["type"] == "shield" and runtime.sim.isl_of(b) == t:
+			return true
+	return false
+
+
+func _raid_win(event: Dictionary, rep: float) -> String:
+	var s := runtime.state
+	var r := raid_reward()
+	for k in r:
+		s["res"][k] += r[k]
+	s["rep"] += rep
+	if not s.has("stats"):
+		s["stats"] = {}
+	s["stats"]["raid"] = int(s["stats"].get("raid", 0)) + 1
+	s["stats"]["kill"] = int(s["stats"].get("kill", 0)) + 1
+	runtime.sim.event_payloads.erase(event)
+	return "缴获灵石 %d、灵木 %d、灵药 %d，声望 +%d" % [r["stone"], r["wood"], r["herb"], rep]
+
+
+func raid_duel(event: Dictionary) -> Dictionary:
+	var tries := int(event.get("tries", 0))
+	event["tries"] = tries + 1
+	var rng := Mulberry32.new(int(event.get("uid", 0)) * 7919 + tries * 104729 + int(runtime.state["day"]) * 31)
+	var ch := raid_chance()
+	if rng.next() < ch:
+		return result(true, "⚔ 众弟子斩杀黑蛟！" + _raid_win(event, 40.0))
+	var n := 0
+	for d in runtime.state["disciples"]:
+		if n >= 3:
+			break
+		if not d.get("away", false):
+			d["xp"] = float(d["xp"]) * 0.8
+			n += 1
+	return result(false, "迎战失利，%d 名弟子修为受损（胜率 %d%%），黑蛟仍在逼近" % [n, int(ch * 100)])
+
+
+## 黑蛟到达：有护山大阵的岛自动击退，否则抢走 15% 灵石、灵药、灵木
+func raid_arrive(event: Dictionary) -> Dictionary:
+	if raid_shielded(event):
+		return result(true, "护山大阵震退黑蛟！" + _raid_win(event, 30.0))
+	var s := runtime.state
+	var lost := {}
+	for k in ["stone", "herb", "wood"]:
+		lost[k] = floor(float(s["res"][k]) * 0.15)
+		s["res"][k] -= lost[k]
+	runtime.sim.event_payloads.erase(event)
+	return result(false, "黑蛟抢走灵石 %d、灵药 %d、灵木 %d" % [lost["stone"], lost["herb"], lost["wood"]])

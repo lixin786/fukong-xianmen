@@ -19,6 +19,8 @@ var rising := -1
 var rise_t := 0.0
 var _prev_owned: Array = []
 var fx: SectFx
+var raid: BeastRaid
+signal raid_resolved(text: String, good: bool)
 const MODELS := {"hall":"hall_main","field":"spirit_field","wood":"willow_tree","mine":"spirit_stone","dorm":"hall_small","tree":"pine_tree","lamp":"stone_lantern","array":"sword_platform","train":"sword_platform","pond":"lotus","alchemy":"alchemy_furnace","forge":"alchemy_furnace","library":"library_pavilion","shield":"gate_paifang","pillar":"spirit_stone","gate":"gate_paifang","market":"hall_small","beast":"beast_qilin","mystic":"cave_mansion","tele":"sword_platform","resonance":"incense_burner","corridor":"hall_small","crystal":"spirit_stone","shanmen":"gate_paifang","bell":"bell_tower","lingguan":"library_pavilion","arena":"sword_platform","merit":"hall_small","chuangong":"library_pavilion","law":"hall_small","ancestor":"pagoda","cave":"cave_mansion"}
 func _ready() -> void:
 	sky_look=SkyLook.create(self,"sect",SEA_Y,110.0)
@@ -29,6 +31,12 @@ func _ready() -> void:
 	fx.name="Fx"
 	fx.runtime=runtime
 	add_child(fx)
+	raid=BeastRaid.new()
+	raid.name="Raid"
+	raid.runtime=runtime
+	raid.ground_of=ground
+	add_child(raid)
+	raid.resolved.connect(func(t,g): raid_resolved.emit(t,g))
 	refresh_state()
 	var cam:=Orbit.new()
 	cam.target=Vector3(0,ground(0,0)+1,2)
@@ -136,6 +144,10 @@ func _unhandled_input(event:InputEvent)->void:
 func _pick_building(pos:Vector2)->void:
 	var cam:=get_viewport().get_camera_3d()
 	if cam==null:return
+	if raid!=null and raid.screen_hit(cam,pos):
+		var e:=raid.current()
+		if not e.is_empty():raid_resolved.emit("__duel__:"+str(int(e["uid"])),true)
+		return
 	for id in _orb_points:
 		if not cam.is_position_behind(_orb_points[id]) and cam.unproject_position(_orb_points[id]).distance_to(pos)<38:
 			orb_selected.emit(id)

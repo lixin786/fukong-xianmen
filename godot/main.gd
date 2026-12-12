@@ -37,6 +37,8 @@ func go(which: String) -> void:
 	add_child(_cur)
 	if which == "sect":
 		_cur.building_selected.connect(_building_selected)
+		_cur.raid.commands=ui.commands
+		_cur.raid_resolved.connect(_on_raid)
 		_cur.orb_selected.connect(func(id): ui.execute("orb", {"uid":id}))
 	else: _cur.region_selected.connect(_region_selected)
 	print("SCENE %s built_ms=%d" % [which, Time.get_ticks_msec() - t0])
@@ -78,3 +80,12 @@ func _building_selected(id: int) -> void:
 func _region_selected(r: int) -> void:
 	ui.selected_region = r
 	ui.open_page("world")
+
+func _on_raid(text: String, good: bool) -> void:
+	if text.begins_with("__duel__:"):
+		ui.execute("sect_event", {"uid": int(text.split(":")[1]), "mode": "duel"})
+		return
+	AudioKit.sfx("war" if good else "error")
+	if ui.hud != null:
+		ui.hud.show_toast(text)
+	ui.render()

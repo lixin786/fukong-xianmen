@@ -509,7 +509,7 @@ func compact() -> Dictionary:
 		for i in W["regions"].size(): r.append([i, W["regions"][i].get("own", -1), 1 if W["regions"][i].get("war", 0) else 0])
 		var t: Array = []
 		for tr in W["treaties"]:
-			if tr.get("a") == "P" or tr.get("b") == "P": t.append([tr.get("t"), tr.get("a"), tr.get("b")])
+			if AiPolicy.is_player(tr.get("a")) or AiPolicy.is_player(tr.get("b")): t.append([tr.get("t"), tr.get("a"), tr.get("b")])
 		var news: Array = []
 		for c in W["chron"].slice(-3): news.append(str(c.get("d", 0)) + ":" + clip(str(c.get("t", "")), 24))
 		return {"d": w.day(), "low": 1,

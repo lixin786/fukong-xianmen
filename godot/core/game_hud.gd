@@ -261,7 +261,7 @@ func _build_banner() -> void:
 	banner_title = _lbl(v, "", 19, Color("ffd9a8"))
 	banner_desc = _lbl(v, "", 15, C_TEXT)
 	banner_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	banner_btn = _btn(v, "前往处理", func(): ui.open_page("events"), "banner_open", 18, Vector2(0, 46))
+	banner_btn = _btn(v, "前往处理", _banner_pressed, "banner_open", 18, Vector2(0, 46))
 
 
 ## 待办事件：宗门随机事件 + 九州天机待办
@@ -438,6 +438,17 @@ func refresh() -> void:
 	var ev := pending_events()
 	banner.visible = not ev.is_empty() and not _sheet_open()
 	if not ev.is_empty():
+		var raid_e := _raid_event()
+		if not raid_e.is_empty():
+			var left := int(ceil(GameCommands.RAID_TIME - float(raid_e.get("raid_t", 0.0))))
+			banner_title.text = "妖兽袭山 · %d 秒后抵达" % maxi(0, left)
+			banner_desc.text = "黑蛟扑向%s！点黑蛟或迎战，胜率约 %d%%" % [SectSim.load_data()["islands"][ui.commands.raid_target(raid_e)]["name"], int(ui.commands.raid_chance() * 100)]
+			banner_btn.text = "⚔ 迎战"
+			banner.set_meta("raid", int(raid_e["uid"]))
+		else:
+			banner_btn.text = "前往处理"
+			banner.set_meta("raid", -1)
+	if not ev.is_empty() and int(banner.get_meta("raid", -1)) < 0:
 		banner_title.text = ev[0][0] + ("  等 %d 件" % ev.size() if ev.size() > 1 else "")
 		var txt: String = ev[0][1]
 		banner_desc.text = txt.substr(0, 42) + ("…" if txt.length() > 42 else "")
@@ -564,3 +575,20 @@ func _isle_card() -> void:
 		b.pressed.connect(func(): AudioKit.sfx("click"); ui.execute("island", {"index": i}); _cards_sig = ""; refresh())
 	b.set_meta("isle", i)
 	cards_box.add_child(b)
+
+func _raid_event() -> Dictionary:
+	if ui.is_map:
+		return {}
+	for e in ui.runtime.sim.event_payloads:
+		if e.get("id") == "beast":
+			return e
+	return {}
+
+
+func _banner_pressed() -> void:
+	var u := int(banner.get_meta("raid", -1))
+	if u >= 0:
+		ui.execute("sect_event", {"uid": u, "mode": "duel"})
+		refresh()
+	else:
+		ui.open_page("events")
